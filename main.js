@@ -4,11 +4,16 @@ const coarse=matchMedia('(pointer:coarse)').matches;
 const point=(x,z,tx,tz,label)=>({x,z,tx,tz,label});
 const starts=[
  point(296.52,-417.76,271,-391,'一号门'),point(195,-320,179,-301,'校训墙 · 校友之家'),
- point(-55,-44,-59,-94,'图书馆'),point(-157,-57,-124,-100,'公镠岛 · 鹅岛'),
+ point(-55,-44,-59,-94,'图书馆'),point(-105,-78,-120,-79,'公镠岛 · 鹅岛'),
  point(-232,-115,-230,-133,'听涛桥'),point(-311,-241,-270,-281,'学生宿舍')
 ];
 let plan, blocks=[], water=[], roads=[], scene, camera, renderer, x=0,y=2,z=0,yaw=0,pitch=0,dirDirty=true,last=0, raf=0, current=0, drag=null, mapReady=false;
 let guideRoute=null, activePoi=0, lastFocus=null, photoURL=null, toastTimer=0, liveLights=null, envId='day';
+const lakeSpot=starts[3], lakeTarget=new T.Vector3(-119,.68,-79), lakeTime={value:0}, lakeWet={value:0};
+let birdGroup, rainFx, watching=false, previousLook=null, rainBase='day', renderClock=0, lakeWasNear=false;
+let stamps={};try{stamps=JSON.parse(localStorage.getItem('shou-lake-stamps-v1')||'{}')||{};}catch{}
+const uiOpen=()=>['atlas','photoModal','fieldModal'].some(k=>!$('#'+k).hidden);
+const lakeNear=()=>!!plan&&Math.hypot(x-lakeSpot.x,z-lakeSpot.z)<24;
 const atlasCV=$('#bigMap'), atlasCtx=atlasCV.getContext('2d'), atlasBG=document.createElement('canvas');atlasBG.width=atlasCV.width;atlasBG.height=atlasCV.height;
 const keys=new Set(), held=new Map(), mapBg=document.createElement('canvas');mapBg.width=map.width;mapBg.height=map.height;
 const clamps=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -30,7 +35,7 @@ function valid(x,z){
 }
 function go(i){
  if(!plan)return;
- clearRoute(false); const p=starts[i];x=p.x;z=p.z; current=i;
+ setWatch(false,false);clearRoute(false); const p=starts[i];x=p.x;z=p.z; current=i;
  if(!valid(x,z)){
   outer:for(let r=2;r<40;r+=2)for(let a=0;a<Math.PI*2;a+=.35){const px=x+r*Math.cos(a),pz=z+r*Math.sin(a);if(valid(px,pz)){x=px;z=pz; break outer;}}
  }
@@ -62,7 +67,11 @@ function decode(buf){
     sh.vertexShader='varying vec3 placePos; varying vec3 placeN;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n placePos=position; placeN=normal;');
     const lib="varying vec3 placePos; varying vec3 placeN;\n float campusHash(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453123);}\n float campusNoise(vec2 p){vec2 k=floor(p);vec2 f=fract(p);f=f*f*(3.-2.*f);return mix(mix(campusHash(k),campusHash(k+vec2(1,0)),f.x),mix(campusHash(k+vec2(0,1)),campusHash(k+vec2(1,1)),f.x),f.y);}\n";
     let x='';const diffuse='#include <color_fragment>';
-    if(kind==='water')x='vec2 r=placePos.xz; float w=sin(r.x*2.9+sin(r.y*1.27))*sin(r.y*3.05+r.x*.61); float wb=campusNoise(r*.14); diffuseColor.rgb*= .88+wb*.25+w*.055;';
+    if(kind==='water'){
+     sh.uniforms.lakeTime=lakeTime;sh.uniforms.lakeWet=lakeWet;
+     sh.fragmentShader='uniform float lakeTime; uniform float lakeWet;\n'+sh.fragmentShader;
+     x='vec2 r=placePos.xz; float nearLake=1.-smoothstep(44.,125.,distance(r,vec2(-119.,-79.))); float w=sin(r.x*2.9+sin(r.y*1.27+lakeTime*nearLake))*sin(r.y*3.05+r.x*.61-lakeTime*.8*nearLake); float wb=campusNoise(r*.14); vec2 g=r*2.45; vec2 origin=vec2(campusHash(floor(g)),campusHash(floor(g)+13.3))*.38+.31;float phase=fract(lakeTime*.77+campusHash(floor(g)+.57)); float ring=1.-smoothstep(.018,.069,abs(length(fract(g)-origin)-phase*.41)); diffuseColor.rgb*= .88+wb*.25+w*(.045+nearLake*.035); diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.75+vec3(.015,.045,.049)+vec3(ring*(1.-phase)*.098),lakeWet*nearLake);';
+    }
     else if(kind==='grass')x='vec2 r=placePos.xz; float a=campusNoise(r*.63)-.5; float b=campusNoise(r*13.)-.5; diffuseColor.rgb*=1.0+a*.28+b*.11;';
     else if(kind==='asphalt')x='vec2 r=placePos.xz; float a=campusNoise(r*.68)-.5;float b=campusNoise(r*19.)-.5;diffuseColor.rgb*=.96+a*.16+b*.15;';
     else if(kind==='glass')x='vec3 nn=normalize(placeN);vec2 r=vec2(abs(nn.x)>abs(nn.z)?placePos.z:placePos.x,placePos.y);diffuseColor.rgb*=.84+campusNoise(vec2(r.x*.25,r.y*.53))*.22;';
@@ -116,6 +125,75 @@ function drawMap(init=false){
  let [a,b]=mp(x,z);ctx.save();ctx.translate(a,b);ctx.rotate(yaw);ctx.fillStyle='#79ddff';ctx.strokeStyle='#112b2b';ctx.lineWidth=2.2;
  ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(5,5);ctx.lineTo(0,3);ctx.lineTo(-5,5);ctx.closePath();ctx.stroke();ctx.fill();ctx.restore(); if(!$('#atlas').hidden)paintAtlas();
 }
+function initLake(){
+ const cream=new T.MeshStandardMaterial({color:0xfffbec,roughness:.76}), wing=new T.MeshStandardMaterial({color:0xe9e5d7,roughness:.86});
+ const dark=new T.MeshStandardMaterial({color:0x312821,roughness:.61}), orange=new T.MeshStandardMaterial({color:0xf39b3f,roughness:.59});
+ const ball=new T.SphereGeometry(1,12,8);
+ const trailGeo=new T.RingGeometry(.55,.585,32,1,.15,Math.PI*1.7);trailGeo.rotateX(-Math.PI/2);
+ birdGroup=new T.Group();scene.add(birdGroup);
+ for(let i=0;i<3;i++){
+  const b=new T.Group();
+  const shape=(m,px,py,pz,sx,sy,sz,a=0)=>{const o=new T.Mesh(ball,m);o.position.set(px,py,pz);o.scale.set(sx,sy,sz);o.rotation.x=a;b.add(o);return o;};
+  shape(cream,0,.13,-.04,.265,.20,.49);shape(wing,-.17,.23,-.09,.12,.11,.36);shape(wing,.17,.23,-.09,.12,.11,.36);
+  shape(cream,0,.17,-.47,.123,.075,.18);shape(cream,0,.42,.29,.10,.315,.115,-.28);shape(cream,0,.68,.42,.131,.131,.175);
+  shape(orange,0,.63,.58,.091,.045,.114);shape(dark,-.103,.70,.48,.023,.023,.023);shape(dark,.103,.70,.48,.023,.023,.023);
+  const wake=new T.Mesh(trailGeo,new T.MeshBasicMaterial({color:0xd5eddf,transparent:true,opacity:.25,depthWrite:false,side:T.DoubleSide}));
+  wake.position.set(0,.004,-.32);wake.scale.set(1.32,1,.86);b.add(wake);birdGroup.add(b);
+ }
+ const n=coarse?125:240,coords=new Float32Array(n*6);
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(coords,3).setUsage(T.DynamicDrawUsage));
+ rainFx=new T.LineSegments(g,new T.LineBasicMaterial({color:0xc5dfeb,transparent:true,opacity:.45,depthWrite:false}));rainFx.frustumCulled=false;rainFx.visible=false;
+ rainFx.userData.seed=Array.from({length:n},(_,i)=>[(i*73%241)/241,(i*131%251)/251,(i*181%257)/257,7+(i%13)*.29]);scene.add(rainFx);
+}
+function lakeMotion(t){
+ lakeTime.value=t;const near=Math.hypot(x+119,z+79)<170;
+ birdGroup.visible=near;
+ if(near)birdGroup.children.forEach((b,i)=>{
+  const a=t*.19+i*2.04,rx=1.75+i*.32,rz=4.55+i*.28;
+  b.position.set(-119.2+rx*Math.cos(a),.149+.025*Math.sin(t*2.4+i),-79+rz*Math.sin(a));b.rotation.y=Math.atan2(-rx*Math.sin(a),rz*Math.cos(a));
+ });
+ rainFx.visible=envId==='rain';if(!rainFx.visible)return;
+ const attr=rainFx.geometry.attributes.position;
+ rainFx.userData.seed.forEach(([a,b,c,v],i)=>{const j=i*6,h=((b*17-(t*v)%17+17)%17)-1,
+  px=x+(a-.5)*25+(17-h)*.17,zp=z+(c-.5)*25;attr.array.set([px,y+h,zp,px-.13,y+h+.60,zp-.06],j);
+ });attr.needsUpdate=true;
+}
+function lakeUI(){
+ const nearby=lakeNear()&&!uiOpen();
+ $('#lakeHint').hidden=!nearby||watching;
+ $('#lakeControls').hidden=!nearby||!watching;
+ if(nearby&&!lakeWasNear&&guideRoute?.i===3){clearRoute(false);toast('到了明湖观察点');}
+ lakeWasNear=nearby;
+}
+function setWatch(on,restore=true){
+ if(on&&(!lakeNear()||uiOpen()))return;
+ if(on){
+  if(watching)return;
+  previousLook=[yaw,pitch];watching=true;keys.clear();held.clear();
+  if(document.pointerLockElement===view)document.exitPointerLock();
+ }else{
+  if(!watching)return;watching=false;
+  if(restore&&previousLook)[yaw,pitch]=previousLook;
+  previousLook=null;
+ }
+ lakeUI();mark();
+}
+function fitLens(dt){
+ const base=view.clientWidth<view.clientHeight?65:57;
+ let dest=base;
+ if(watching){
+  const nextYaw=Math.atan2(lakeTarget.x-x,-(lakeTarget.z-z)), delta=Math.atan2(Math.sin(nextYaw-yaw),Math.cos(nextYaw-yaw));
+  const nextPitch=Math.atan2(lakeTarget.y-y,Math.hypot(lakeTarget.x-x,lakeTarget.z-z));
+  dest=clamps(9+Math.hypot(lakeTarget.x-x,lakeTarget.z-z)*.55,14,29);
+  if(Math.abs(delta)>.001||Math.abs(nextPitch-pitch)>.001){yaw+=delta*Math.min(1,dt*8);pitch+=(nextPitch-pitch)*Math.min(1,dt*8);dirDirty=true;}
+ }
+ if(Math.abs(camera.fov-dest)>.13){camera.fov+=(dest-camera.fov)*Math.min(1,dt*8);camera.updateProjectionMatrix();dirDirty=true;return true;}return false;
+}
+function fieldStamps(){
+ $('#sunStamp').textContent='☀ 晴日 · '+(stamps.day?'已留影':'未留影');
+ $('#rainStamp').textContent='☂ 雨天 · '+(stamps.rain?'已留影':'未留影');
+ $('#sunStamp').classList.toggle('earned',!!stamps.day);$('#rainStamp').classList.toggle('earned',!!stamps.rain);
+}
 function mark(){dirDirty=true;if(!raf&&plan)raf=requestAnimationFrame(draw);}
 function move(){
  const all=new Set([...keys,...held.values()]);
@@ -126,16 +204,21 @@ function draw(t){
  raf=0;const dt=Math.min(.05,(t-last)/1e3);last=t;
  let [f,s,fast]=move();
  if(f||s){
+  if(watching)setWatch(false,false);
   const length=Math.hypot(f,s), v=(fast?18:6.3)*dt/length, dx=(f*Math.sin(yaw)+s*Math.cos(yaw))*v,dz=(-f*Math.cos(yaw)+s*Math.sin(yaw))*v;
   if(valid(x+dx,z))x+=dx;
   if(valid(x,z+dz))z+=dz;
   dirDirty=true;
  }
  const target=(bridgeAt(x,z)??groundAt(x,z))+1.66,d=target-y;if(Math.abs(d)>.006){y+=d*Math.min(1,dt*11);dirDirty=true;}
- if(dirDirty){updateRouteHud();camera.position.set(x,y,z);camera.rotation.order='YXZ';camera.rotation.set(pitch,-yaw,0);renderer.render(scene,camera);drawMap();dirDirty=false;}
- if(f||s||Math.abs(d)>.006)raf=requestAnimationFrame(draw);
+ const mapChange=dirDirty;
+ const anim=envId==='rain'||Math.hypot(x+119,z+79)<120;
+ const focusChanging=fitLens(dt);
+ if(anim&&t-renderClock>37){renderClock=t;dirDirty=true;}
+ if(dirDirty){lakeMotion(t*.001);updateRouteHud();lakeUI();camera.position.set(x,y,z);camera.rotation.order='YXZ';camera.rotation.set(pitch,-yaw,0);renderer.render(scene,camera);if(mapChange||focusChanging)drawMap();dirDirty=false;}
+ if(!raf&&(f||s||Math.abs(d)>.006||anim||focusChanging))raf=requestAnimationFrame(draw);
 }
-function turn(dx,dy){yaw+=dx*.0044;pitch=clamps(pitch-dy*.0041,-1.38,1.38);mark();}
+function turn(dx,dy){if(watching)setWatch(false,false);yaw+=dx*.0044;pitch=clamps(pitch-dy*.0041,-1.38,1.38);mark();}
 view.addEventListener('pointerdown',e=>{if(e.button!==0||document.pointerLockElement===view)return;view.focus({preventScroll:true});view.setPointerCapture(e.pointerId);drag=[e.pointerId,e.clientX,e.clientY];});
 view.addEventListener('pointermove',e=>{if(drag?.[0]!==e.pointerId)return;turn(e.clientX-drag[1],e.clientY-drag[2]);drag=[e.pointerId,e.clientX,e.clientY];});
 for(const ev of ['pointerup','pointercancel','lostpointercapture'])view.addEventListener(ev,e=>{if(drag?.[0]===e.pointerId)drag=null;});
@@ -143,7 +226,7 @@ document.addEventListener('mousemove',e=>{if(document.pointerLockElement===view)
 $('#lock').onclick=()=>{try{if(document.pointerLockElement===view)document.exitPointerLock();else view.requestPointerLock()?.catch(()=>{});}catch{}};
 document.addEventListener('pointerlockchange',()=>{$('#lock').setAttribute('aria-pressed',String(document.pointerLockElement===view));});
 const keyMap={w:'w',a:'a',s:'s',d:'d',shift:'shift',arrowup:'w',arrowleft:'a',arrowdown:'s',arrowright:'d'};
-addEventListener('keydown',e=>{const k=keyMap[e.key.toLowerCase()];if(!k||e.metaKey||e.ctrlKey||e.altKey||!$('#atlas').hidden||!$('#photoModal').hidden)return;e.preventDefault();keys.add(k);mark();});
+addEventListener('keydown',e=>{const k=keyMap[e.key.toLowerCase()];if(!k||e.metaKey||e.ctrlKey||e.altKey||uiOpen())return;e.preventDefault();keys.add(k);mark();});
 addEventListener('keyup',e=>{const k=keyMap[e.key.toLowerCase()];if(k)keys.delete(k);});
 addEventListener('blur',()=>{keys.clear();held.clear();drag=null;});
 document.querySelectorAll('[data-key]').forEach(b=>{
@@ -170,11 +253,17 @@ const modes=[
  {id:'day',label:'晴日',sky:0xb8d0dc,sun:0xffe8c6,amb:0xe9f2ff,ground:0x758774,power:2.3,hemi:1.36,fill:.22,near:[200,122],far:[500,312],ex:1.08,pos:[-240,330,210]},
  {id:'cloud',label:'阴天',sky:0xb7c4ca,sun:0xe0ebf0,amb:0xd5e5f1,ground:0x718276,power:.95,hemi:2.0,fill:.40,near:[123,95],far:[405,265],ex:1.06,pos:[-245,315,225]},
  {id:'dusk',label:'傍晚',sky:0xbbaabb,sun:0xffb377,amb:0xb9cdf1,ground:0x77747d,power:2.57,hemi:.91,fill:.37,near:[168,106],far:[470,280],ex:1.08,pos:[-305,99,-130]},
+ {id:'rain',label:'雨天',sky:0x7f99a8,sun:0xc4d4df,amb:0xc8deef,ground:0x5a716b,power:.35,hemi:1.65,fill:.3,near:[65,55],far:[210,170],ex:1.01,pos:[-245,315,225]},
  {id:'night',label:'蓝调夜色',sky:0x3a526e,sun:0xacbff8,amb:0xa3bdf0,ground:0x384f58,power:.19,hemi:.65,fill:.21,near:[103,76],far:[340,213],ex:1.02,pos:[165,210,-149]}
 ];
 function lighting(id){
  let m=modes.find(s=>s.id===id);if(!m||!liveLights)return;
- envId=id; const {hemi,sun,fill}=liveLights;
+ if(envId!=='rain')rainBase=envId;
+ envId=id;lakeWet.value=Number(id==='rain');
+ $('#lakeWeather').textContent=id==='rain'?'切到晴天':'切到雨天';
+ $('#lakeWeather').setAttribute('aria-pressed',String(id==='rain'));
+ $('#lakeCaption').textContent=id==='rain'?'雨滴落在湖面上':'湖面上有白鹅';
+ const {hemi,sun,fill}=liveLights;
  scene.background.setHex(m.sky);scene.fog.color.setHex(m.sky);scene.fog.near=m.near[coarse?1:0];scene.fog.far=m.far[coarse?1:0];
  hemi.color.setHex(m.amb);hemi.groundColor.setHex(m.ground);hemi.intensity=m.hemi;sun.color.setHex(m.sun);sun.intensity=m.power;sun.position.set(...m.pos);fill.intensity=m.fill;renderer.toneMappingExposure=m.ex;
  document.querySelectorAll('#environment button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.env===id)));mark();
@@ -183,13 +272,13 @@ function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTim
 function show(id){
  if(!plan)return false;
  if(document.pointerLockElement===view)document.exitPointerLock();
- lastFocus=document.activeElement;keys.clear();held.clear();$('#'+id).hidden=false;
+ lastFocus=document.activeElement;keys.clear();held.clear();$('#'+id).hidden=false;lakeUI();
  if(id==='atlas'){$('#openAtlas').setAttribute('aria-expanded','true');paintAtlas();}
  $('#'+id+' [data-dismiss]').focus();return true;
 }
 function close(id){
  const q=$('#'+id);if(q.hidden)return false;
- q.hidden=true;if(id==='atlas')$('#openAtlas').setAttribute('aria-expanded','false');lastFocus?.focus?.();return true;
+ q.hidden=true;lakeUI();if(id==='atlas')$('#openAtlas').setAttribute('aria-expanded','false');lastFocus?.focus?.();return true;
 }
 function atlasPos(x,z){
  const [a,b,c,d]=plan.r,scale=Math.min((atlasCV.width-110)/(c-a),(atlasCV.height-90)/(d-b));
@@ -284,15 +373,24 @@ function updateRouteHud(){
  let dis=Math.hypot(x-p[r.step][0],z-p[r.step][1]);for(let j=r.step+1;j<p.length;j++)dis+=Math.hypot(p[j][0]-p[j-1][0],p[j][1]-p[j-1][1]);
  const approx=dis*1.4526;$('#routeDistance').textContent='约 '+(approx>=1000?(approx/1000).toFixed(1)+' 公里':Math.round(approx/5)*5+' 米')+' · 看小地图';
 }
-function capture(){
- if(!camera||!plan)return;
+function capture(lake=false){
+ if(!camera||!plan||(lake&&(!watching||!lakeNear())))return;
+ const condition=envId, label=modes.find(m=>m.id===condition)?.label??'晴日';
+ const tag=lake?'明湖 · 鹅岛观察':'上海海洋大学 · 临港留影';
  renderer.render(scene,camera);
  const pic=document.createElement('canvas'),h=Math.round(Math.min(1370,view.width)*view.height/view.width),w=Math.min(1370,view.width),margin=Math.round(w*.038);
  pic.width=w+margin*2;pic.height=h+margin*2+Math.round(w*.085);const c=pic.getContext('2d');c.fillStyle='#f7f5e8';c.fillRect(0,0,pic.width,pic.height);
  c.drawImage(view,margin,margin,w,h);
- c.fillStyle='#224938';c.font='600 '+Math.max(15,Math.round(w*.03))+'px sans-serif';c.fillText('上海海洋大学 · 临港留影',margin,h+margin+Math.round(w*.053));
- c.fillStyle='#5d7867';c.font=Math.max(11,Math.round(w*.014))+'px sans-serif';c.textAlign='right';c.fillText((modes.find(m=>m.id===envId)?.label??'晴日')+' / 校园漫游重建',w+margin,h+margin+Math.round(w*.052));
- pic.toBlob(out=>{if(!out){toast('未能留影');return;}if(photoURL)URL.revokeObjectURL(photoURL);photoURL=URL.createObjectURL(out);$('#photoPreview').src=photoURL;$('#savePhoto').href=photoURL;show('photoModal');},'image/jpeg',.91);
+ c.fillStyle='#224938';c.font='600 '+Math.max(15,Math.round(w*.03))+'px sans-serif';c.fillText(tag,margin,h+margin+Math.round(w*.053));
+ c.fillStyle='#5d7867';c.font=Math.max(11,Math.round(w*.014))+'px sans-serif';c.textAlign='right';c.fillText(label+' / 上海海洋大学',w+margin,h+margin+Math.round(w*.052));
+ pic.toBlob(out=>{if(!out){toast('未能留影');return;}if(photoURL)URL.revokeObjectURL(photoURL);photoURL=URL.createObjectURL(out);$('#photoPreview').src=photoURL;$('#savePhoto').href=photoURL;
+  if(lake&&(condition==='day'||condition==='rain')){
+   stamps[condition]=true;try{localStorage.setItem('shou-lake-stamps-v1',JSON.stringify(stamps));}catch{}fieldStamps();
+  }
+  $('#photoTitle').textContent=lake?'明湖观察明信片':'海大留影';
+  $('#photoNote').textContent=lake?'自由漫游里的明湖留影。照片不上传，可下载保存。':'这是漫游场景截图，仅保存在当前设备。';
+  $('#savePhoto').download=lake?'上海海洋大学-明湖观鹅-'+label+'.jpg':'上海海洋大学-临港留影.jpg';
+  show('photoModal');},'image/jpeg',.91);
 }
 $('#openAtlas').onclick=()=>{if(show('atlas'))poi(activePoi);};map.addEventListener('click',()=>$('#openAtlas').click());
 $('#envToggle').onclick=()=>toggle('#envToggle','#environment');
@@ -302,9 +400,17 @@ atlasCV.onclick=e=>{
  if(!plan)return;const area=atlasCV.getBoundingClientRect(),a=(e.clientX-area.left)*atlasCV.width/area.width,b=(e.clientY-area.top)*atlasCV.height/area.height;let j=-1,best=27;
  starts.forEach((p,i)=>{const [x,z]=atlasPos(p.x,p.z);const d=Math.hypot(a-x,b-z);if(d<best){best=d;j=i;}});if(j>=0)poi(j);
 };
-$('#navPoi').onclick=()=>navTo(activePoi);$('#jumpPoi').onclick=()=>{go(activePoi);close('atlas');};$('#routeCancel').onclick=()=>clearRoute();$('#photo').onclick=capture;
+$('#navPoi').onclick=()=>navTo(activePoi);$('#jumpPoi').onclick=()=>{go(activePoi);close('atlas');};$('#routeCancel').onclick=()=>clearRoute();$('#photo').onclick=()=>capture();
+$('#fieldGuide').onclick=()=>{fieldStamps();show('fieldModal');};
+$('#fieldNav').onclick=()=>{close('fieldModal');if(lakeNear()){setWatch(true);return;}navTo(3);};
+$('#fieldJump').onclick=()=>{close('fieldModal');go(3);};
+$('#observeLake').onclick=()=>setWatch(true);
+$('#stopLake').onclick=()=>setWatch(false);
+$('#lakeWeather').onclick=()=>lighting(envId==='rain'?'day':'rain');
+$('#lakePhoto').onclick=()=>capture(true);
+addEventListener('keydown',e=>{if(e.key.toLowerCase()==='e'&&!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&lakeNear()&&!uiOpen()){e.preventDefault();setWatch(!watching);}});
 document.querySelectorAll('[data-dismiss]').forEach(b=>b.onclick=()=>close(b.dataset.dismiss));
-addEventListener('keydown',e=>{if(e.key==='Escape'){if(close('photoModal')||close('atlas'))e.preventDefault();}});
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(close('photoModal')||close('fieldModal')||close('atlas'))e.preventDefault();else if(watching)setWatch(false);}});
 function resize(){
  if(!renderer)return;
  const w=view.clientWidth||1,h=view.clientHeight||1;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<h?65:57;camera.updateProjectionMatrix();mark();
@@ -322,7 +428,7 @@ try{
  if(!response.ok||!response.body)throw Error('MODEL');
  $('#loadText').textContent='正在构建全校三维场景…';
  const bytes=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
- decode(bytes);go(0);resize();new ResizeObserver(resize).observe(view);
+ decode(bytes);initLake();fieldStamps();go(0);resize();new ResizeObserver(resize).observe(view);
  $('#status').hidden=true;view.dataset.ready='true';
 }catch(err){
  console.error('Campus viewer:',err);$('#loadText').textContent='暂时无法加载三维漫游';$('#loadHelp').textContent='请使用新版 Chrome、Edge 或 Safari 打开网页，并确认开启了硬件加速。';

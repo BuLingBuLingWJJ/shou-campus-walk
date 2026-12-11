@@ -2,9 +2,9 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="build" content="walk-2026-12-v2"><meta name="theme-color" content="#162828"><meta name="description" content="从一号门出发，在浏览器里自由漫游上海海洋大学临港校区的 Blender 三维复原模型。">
+<meta name="build" content="walk-2026-12-v3"><meta name="theme-color" content="#162828"><meta name="description" content="从一号门出发，在浏览器里自由漫游上海海洋大学临港校区的 Blender 三维复原模型。">
 <title>上海海洋大学 · 临港校园漫游</title>
-<link rel="stylesheet" href="./style.css?v=2">
+<link rel="stylesheet" href="./style.css?v=3">
 </head>
 <body>
 <main id="walk" aria-label="上海海洋大学临港校区三维漫游">
@@ -21,6 +21,7 @@
  <button id="lock" title="锁定鼠标；按 Esc 退出">鼠标视角</button>
  <button id="envToggle" aria-controls="environment" aria-expanded="false">光线</button>
  <button id="photo" aria-label="拍一张校园照片">留影</button>
+ <button id="fieldGuide" aria-controls="fieldModal">探索</button>
  <button id="about" aria-controls="notice" aria-expanded="false">说明</button>
  <div id="places" hidden aria-label="地标捷径"></div>
  <div id="environment" hidden aria-label="光线选择"></div>
@@ -36,12 +37,22 @@
  <div class="atlasList"><div id="atlasPlaces" role="group" aria-label="地标"></div><div class="landmark"><strong id="poiTitle">一号门</strong><p id="poiDescription"></p><a id="poiSource" target="_blank" rel="noopener noreferrer" hidden>查看照片与地标资料</a></div><div class="destButtons"><button id="navPoi">步行导航</button><button id="jumpPoi">直接前往</button></div></div></div>
  </div>
 </section>
+<div id="lakeHint" class="card" hidden><div><small>明湖 · 校园发现</small><strong>去看看鹅岛</strong></div><button id="observeLake">观鹅 <kbd>E</kbd></button></div>
+<div id="lakeControls" class="card" hidden><div><small>明湖观察</small><strong id="lakeCaption">湖面上有白鹅</strong></div><div class="lakeBtns"><button id="lakeWeather" aria-pressed="false">切到雨天</button><button id="lakePhoto">拍明信片</button><button id="stopLake">继续逛</button></div></div>
+<section class="overlay" id="fieldModal" role="dialog" aria-modal="true" aria-labelledby="fieldTitle" hidden>
+ <div class="fieldShell card"><header><div><small>LINGANG FIELD NOTES</small><h2 id="fieldTitle">校园发现手记</h2></div><button data-dismiss="fieldModal">关闭</button></header>
+ <div class="fieldBody"><div class="fieldSketch" aria-hidden="true"><svg viewBox="0 0 320 95"><path d="M0 67 Q38 61 72 69 T143 70 T218 68 T320 68 M0 77 Q45 73 81 78 T180 79 T260 78 T320 77 M48 85 H88 M179 86 H249" fill="none" stroke="#638b86" stroke-width="2"/><path d="M102 69 C124 46 158 50 184 67 C160 70 135 71 102 69Z" fill="#5d876c"/><path d="M144 60V22 M162 60V29" stroke="#414e40" stroke-width="3"/><circle cx="144" cy="22" r="15" fill="#729a70"/><circle cx="162" cy="25" r="11" fill="#91ab7c"/><path d="M194 69 q12-6 23 0 l-2-9 q1-4 6-3 l3 2-4 1-1 11-14 3Z" fill="#f2ecdf"/></svg></div>
+ <h3>图书馆旁 · 明湖观鹅</h3><p>从图书馆沿岸走，看到观鹅提示就停一停。可换晴雨、给游动的白鹅留影，不用按顺序，也可以直接去湖边继续逛。</p>
+ <div class="fieldStamps"><span id="sunStamp">☀ 晴日 · 未留影</span><span id="rainStamp">☂ 雨天 · 未留影</span></div>
+ <div class="fieldActions"><button id="fieldNav">步行去观察点</button><button id="fieldJump">直接到湖边</button></div>
+ <small class="fieldNote">白鹅与天气是玩法模拟；留影记录仅存于当前浏览器。</small></div></div>
+</section>
 <section class="overlay" id="photoModal" role="dialog" aria-modal="true" aria-labelledby="photoTitle" hidden>
  <div class="photoShell card"><header><div><small>LINGANG POSTCARD</small><h2 id="photoTitle">海大留影</h2></div><button data-dismiss="photoModal" aria-label="关闭留影">关闭</button></header>
- <img id="photoPreview" alt="从当前漫游视角拍下的校园模型"><p>这是漫游场景截图，仅保存在当前设备。</p><a id="savePhoto" download="上海海洋大学-临港留影.jpg">下载明信片</a></div>
+ <img id="photoPreview" alt="从当前漫游视角拍下的校园模型"><p id="photoNote">这是漫游场景截图，仅保存在当前设备。</p><a id="savePhoto" download="上海海洋大学-临港留影.jpg">下载明信片</a></div>
 </section><div id="toast" role="status" hidden></div>
 <div id="hint">WASD 移动 · 拖动转头 · Shift 快走</div>
 <div id="status" role="status" aria-live="polite"><div class="loading card"><div class="seal">海</div><p id="loadText">正在加载临港校区…</p><span id="loadHelp">首次加载后即可自由漫游</span></div></div>
 </main>
-<script type="module" src="./main.js?v=2"></script>
+<script type="module" src="./main.js?v=3"></script>
 </body></html>
