@@ -6,8 +6,7 @@ const rightGateEntry=point(269.73562,-407.05901,256.97614,-393.6771,'一号门�
 const starts=[
  point(296.52,-417.76,271,-391,'一号门'),point(195,-320,179,-301,'校训墙 · 校友之家'),
  point(-55,-44,-59,-94,'图书馆'),point(-105,-78,-120,-79,'鹅岛'),
- point(-232,-115,-230,-133,'听涛桥'),point(-311,-241,-270,-281,'学生宿舍'),
- point(58.6,-286.1,58.6,-309,'两院连廊')
+ point(-232,-115,-230,-133,'听涛桥'),point(-311,-241,-270,-281,'学生宿舍')
 ];
 let plan, blocks=[], water=[], roads=[], scene, camera, renderer, x=0,y=2,z=0,yaw=0,pitch=0,dirDirty=true,last=0, raf=0, current=0, drag=null, mapReady=false;
 let guideRoute=null, activePoi=0, lastFocus=null, photoURL=null, toastTimer=0, liveLights=null, envId='day';
@@ -20,7 +19,29 @@ const atlasCV=$('#bigMap'), atlasCtx=atlasCV.getContext('2d'), atlasBG=document.
 const keys=new Set(), held=new Map(), mapBg=document.createElement('canvas');mapBg.width=map.width;mapBg.height=map.height;
 const clamps=(v,a,b)=>Math.max(a,Math.min(b,v));
 const bridges=[[-230,-133,1.47,30,9.8,2.75],[-86.3,-18.8,1.52,24.4,5.5,3.95],[-86,-157,Math.PI/2,22,7,0],[187,-254,.46,22,7,0],[249,-64,.62,22,7,0],[127,-256,.71,22,7,0],[29,-187,.67,17,7,0]];
+const plazaWalk=[
+ [10,-194,.74],[21,-189,.74],[34,-182,.74],[45,-178,.74],[50,-175.25,.615]
+];
+const plazaWalkEdges=plazaWalk.map(([x,z],i)=>{
+ const prev=plazaWalk[Math.max(i-1,0)],next=plazaWalk[Math.min(i+1,plazaWalk.length-1)];
+ const xDir=next[0]-prev[0],zDir=next[1]-prev[1],n=Math.hypot(xDir,zDir)||1;
+ return [[x-zDir/n*1.5,z+xDir/n*1.5],[x+zDir/n*1.5,z-xDir/n*1.5]];
+});
+const plazaWalkSurfaces=plazaWalk.slice(1).map((b,i)=>{
+ const a=plazaWalk[i],from=plazaWalkEdges[i],to=plazaWalkEdges[i+1],q=[from[0],from[1],to[1],to[0]];
+ return {q,b:bounds(q),from,to,a,end:b};
+});
+function plazaWalkAt(x,z){
+ for(const p of plazaWalkSurfaces){
+  if(!inPoly(p,x,z))continue;
+  const [ax,az,h0]=p.a,[bx,bz,h1]=p.end,dx=bx-ax,dz=bz-az;
+  const f=clamps(((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz),0,1);
+  return h0+(h1-h0)*f;
+ }
+ return null;
+}
 function bridgeAt(x,z){
+ const h=plazaWalkAt(x,z);if(h!==null)return h;
  for(const [bx,bz,a,l,w,h] of bridges){const cx=x-bx,cz=z-bz,u=cx*Math.cos(a)+cz*Math.sin(a),v=-cx*Math.sin(a)+cz*Math.cos(a);if(Math.abs(u)<l/2+.52&&Math.abs(v)<w/2-.32)return .72+h*Math.max(0,1-(Math.abs(u)/(l/2))**1.68);}
  return null;
 }
@@ -144,6 +165,11 @@ function drawMap(init=false){
  ctx.clearRect(0,0,map.width,map.height);ctx.drawImage(mapBg,0,0);drawRouteOn(ctx,(a,b)=>mp(a,b),2.6);
  let [a,b]=mp(x,z);ctx.save();ctx.translate(a,b);ctx.rotate(yaw);ctx.fillStyle='#79ddff';ctx.strokeStyle='#112b2b';ctx.lineWidth=2.2;
  ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(5,5);ctx.lineTo(0,3);ctx.lineTo(-5,5);ctx.closePath();ctx.stroke();ctx.fill();ctx.restore(); if(!$('#atlas').hidden)paintAtlas();
+}
+function addPlazaLanding(){
+ const p=plazaWalkSurfaces.at(-1),vertices=[...p.from.map(([x,z])=>[x,p.a[2]+.007,z]),...p.to.map(([x,z])=>[x,p.end[2]+.007,z])];
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices.flat(),3));g.setIndex([0,1,2,1,3,2]);g.computeVertexNormals();
+ const m=new T.Mesh(g,new T.MeshStandardMaterial({color:0xc7c0aa,roughness:.9,side:T.DoubleSide}));m.name='中央圆广场 · 水上步道接岸';scene.add(m);
 }
 function addGateWalks(){
  const c=Math.cos(2.38),s=Math.sin(2.38),xyz=[];
@@ -309,8 +335,7 @@ const POI=[
  ['图文信息中心是校园的地标。建议先看图书馆，再沿湖边向鹅岛走。','https://www.shou.edu.cn/2008/1005/c147a30791/page.psp'],
  ['鹅岛在图书馆附近。导航终点是湖岸观察点，不用过水。','https://www.shou.edu.cn/2011/1029/c147a24614/page.htm'],
  ['从侧面看听涛桥的桥拱，或沿桥头继续走。','https://dag.shou.edu.cn/2024/0709/c18254a332422/page.htm'],
- ['校园西侧的学生宿舍区；只漫游公共室外空间。',''],
- ['信息学院和爱恩学院之间，二层连廊下方是敞开的地面通道。可从两端穿行。','']
+ ['校园西侧的学生宿舍区；只漫游公共室外空间。','']
 ];
 POI[0][0]='一号门的车道有栏杆。面朝校园，行人走两侧门楼的有顶通道，从门楼下原有的人行通道穿过。漫游从校门正前方开始。步行进校请走车栏右侧的人行通道，也可在地标中选「一号门人行口」。闸机设在通道入口，场景里保持开启，不调用摄像头。';
 let grid=null;
@@ -495,7 +520,7 @@ try{
  if(!response.ok||!response.body)throw Error('MODEL');
  $('#loadText').textContent='正在构建全校三维场景…';
  const bytes=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
- decode(bytes);addGateWalks();addGateReaders();initLake();fieldStamps();go(0);resize();new ResizeObserver(resize).observe(view);
+ decode(bytes);addPlazaLanding();addGateWalks();addGateReaders();initLake();fieldStamps();go(0);resize();new ResizeObserver(resize).observe(view);
  $('#status').hidden=true;view.dataset.ready='true';
 }catch(err){
  console.error('Campus viewer:',err);$('#loadText').textContent='暂时无法加载三维漫游';$('#loadHelp').textContent='请使用新版 Chrome、Edge 或 Safari 打开网页，并确认开启了硬件加速。';
