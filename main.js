@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s), view=$('#view'), map=$('#map'), ctx=map.ge
 const coarse=matchMedia('(pointer:coarse)').matches;
 const point=(x,z,tx,tz,label)=>({x,z,tx,tz,label});
 const starts=[
- point(268.0826,-415.1707,252.0591,-398.3655,'一号门'),point(195,-320,179,-301,'校训墙 · 校友之家'),
+ point(267.8995,-408.80973,255.73348,-396.05023,'一号门'),point(195,-320,179,-301,'校训墙 · 校友之家'),
  point(-55,-44,-59,-94,'图书馆'),point(-105,-78,-120,-79,'鹅岛'),
  point(-232,-115,-230,-133,'听涛桥'),point(-311,-241,-270,-281,'学生宿舍'),
  point(58.6,-286.1,58.6,-309,'两院连廊')
@@ -30,7 +30,7 @@ function inPoly(p,x,z){const [a,b,c,d]=p.b;if(x<a||x>c||z<b||z>d)return false;
  }return inside;
 }
 // Ground clearances from the rendered Blender gate and raised passage, not their roof outlines.
-const gateSolids=[[[257.1835,-401.6904],[259.9727,-404.6158],[263.1041,-401.63],[260.3148,-398.7047]],[[279.2045,-380.6936],[281.9938,-383.619],[285.1252,-380.6333],[282.3359,-377.7079]],[[276.9231,-382.3817],[279.8904,-385.4938],[282.4423,-383.0606],[279.475,-379.9485]],[[268.2876,-395.3212],[269.1659,-396.2423],[276.3237,-389.4175],[275.4453,-388.4963]],[[268.4031,-395.0684],[268.8778,-395.5663],[275.6622,-389.0976],[275.1874,-388.5997]],[[259.5577,-398.9394],[262.525,-402.0515],[265.0769,-399.6183],[262.1096,-396.5062]],[[275.1334,-388.5056],[275.1601,-388.5336],[279.4049,-384.4862],[279.3782,-384.4582]],[[280.5926,-385.1273],[280.8122,-385.3576],[281.0674,-385.1143],[280.8477,-384.884]],[[279.9516,-384.4551],[280.1712,-384.6854],[280.4264,-384.4421],[280.2068,-384.2118]],[[264.0669,-399.0574],[264.0936,-399.0854],[268.3384,-395.038],[268.3117,-395.01]],[[264.4222,-400.5455],[264.6418,-400.7758],[264.897,-400.5325],[264.6774,-400.3022]],[[263.7813,-399.8733],[264.0009,-400.1036],[264.2561,-399.8603],[264.0365,-399.63]]].map(q=>({q,b:bounds(q)}));
+const gateSolids=[[[257.18267,-401.69119],[259.97191,-404.61656],[261.45706,-403.20044],[258.66777,-400.27512]],[[280.85153,-379.12318],[283.64084,-382.04857],[285.12601,-380.63252],[282.3367,-377.70713]],[[276.9231,-382.3817],[279.8904,-385.4938],[282.4423,-383.0606],[279.475,-379.9485]],[[268.2876,-395.3212],[269.1659,-396.2423],[276.3237,-389.4175],[275.4453,-388.4963]],[[268.4031,-395.0684],[268.8778,-395.5663],[275.6622,-389.0976],[275.1874,-388.5997]],[[259.5577,-398.9394],[262.525,-402.0515],[265.0769,-399.6183],[262.1096,-396.5062]],[[275.1334,-388.5056],[275.1601,-388.5336],[279.4049,-384.4862],[279.3782,-384.4582]],[[280.5926,-385.1273],[280.8122,-385.3576],[281.0674,-385.1143],[280.8477,-384.884]],[[279.9516,-384.4551],[280.1712,-384.6854],[280.4264,-384.4421],[280.2068,-384.2118]],[[264.0669,-399.0574],[264.0936,-399.0854],[268.3384,-395.038],[268.3117,-395.01]],[[264.4222,-400.5455],[264.6418,-400.7758],[264.897,-400.5325],[264.6774,-400.3022]],[[263.7813,-399.8733],[264.0009,-400.1036],[264.2561,-399.8603],[264.0365,-399.63]],[[282.23885,-380.74732],[282.08325,-380.89569],[281.12184,-379.88738],[281.27744,-379.73901]],[[281.41727,-381.5307],[281.26166,-381.67906],[280.30025,-380.67075],[280.45585,-380.52238]],[[261.20124,-400.80642],[261.04564,-400.95479],[260.08422,-399.94648],[260.23983,-399.79811]],[[260.37965,-401.58979],[260.22405,-401.73816],[259.26264,-400.72985],[259.41824,-400.58148]]].map(q=>({q,b:bounds(q)}));
 const linkSolids=[[[51.905,-292.915],[52.515,-292.915],[52.515,-292.225],[51.905,-292.225]],[[51.905,-301.845],[52.515,-301.845],[52.515,-301.155],[51.905,-301.155]],[[54.875,-292.915],[55.485,-292.915],[55.485,-292.225],[54.875,-292.225]],[[54.875,-301.845],[55.485,-301.845],[55.485,-301.155],[54.875,-301.155]],[[62.295,-292.915],[62.905,-292.915],[62.905,-292.225],[62.295,-292.225]],[[62.295,-301.845],[62.905,-301.845],[62.905,-301.155],[62.295,-301.155]],[[64.165,-292.915],[64.775,-292.915],[64.775,-292.225],[64.165,-292.225]],[[64.165,-301.845],[64.775,-301.845],[64.775,-301.155],[64.165,-301.155]],[[54.805,-292.225],[55.135,-292.225],[55.135,-291.735],[54.805,-291.735]],[[62.715,-292.225],[63.045,-292.225],[63.045,-291.735],[62.715,-291.735]],[[54.805,-301.195],[55.135,-301.195],[55.135,-300.705],[54.805,-300.705]],[[62.715,-301.195],[63.045,-301.195],[63.045,-300.705],[62.715,-300.705]],[[52.035,-304.66],[52.405,-304.66],[52.405,-292.94],[52.035,-292.94]],[[64.315,-304.66],[64.685,-304.66],[64.685,-292.94],[64.315,-292.94]],[[49.32,-291.845],[52.14,-291.845],[52.14,-288.555],[49.32,-288.555]],[[64.585,-291.555],[67.995,-291.555],[67.995,-288.265],[64.585,-288.265]]].map(q=>({q,b:bounds(q)}));
 function nearSolid(p,x,z,r=.18){
  const [a,b,c,d]=p.b;if(x<a-r||x>c+r||z<b-r||z>d+r)return false;
@@ -61,6 +61,8 @@ function go(i){
  $('#places').hidden=true;$('#gotoToggle').setAttribute('aria-expanded','false');mark();
 }
 function groundAt(x,z){
+ const X=x-271,Z=z+391,gx=(X*Math.cos(2.38)-Z*Math.sin(2.38))/.86,gz=(-X*Math.sin(2.38)-Z*Math.cos(2.38))/.86;
+ if(Math.abs(Math.abs(gx)-16.9)<.75&&gz>-17&&gz<11)return .675;
  let height=.04;
  if(roads.some(p=>{
   if(x<p.b[0]-p.w||x>p.b[2]+p.w||z<p.b[1]-p.w||z>p.b[3]+p.w)return false;
@@ -144,10 +146,10 @@ function drawMap(init=false){
 }
 function addGateWalks(){
  const c=Math.cos(2.38),s=Math.sin(2.38),xyz=[];
- function vertex(u,v){xyz.push(271+.86*(u*c-v*s),.715,-391-.86*(u*s+v*c));}
- for(const mid of [-21.85,21.85]){
-  const a=mid-1.25,b=mid+1.25;
-  for(let v=-27;v<16;v+=.75){
+ function vertex(u,v){xyz.push(271+.86*(u*c-v*s),.675,-391-.86*(u*s+v*c));}
+ for(const mid of [-16.9,16.9]){
+  const a=mid-.75,b=mid+.75;
+  for(let v=-17;v<11;v+=.75){
    // Model approximation of the separate gray paving, not copied signage or temporary barriers.
    vertex(a,v);vertex(a,v+.717);vertex(b,v+.717);
    vertex(a,v);vertex(b,v+.717);vertex(b,v);
@@ -155,6 +157,36 @@ function addGateWalks(){
  }
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));g.computeVertexNormals();
  const mesh=new T.Mesh(g,new T.MeshStandardMaterial({color:0x9d9d8b,roughness:.91,side:T.DoubleSide}));mesh.name='一号门两侧人行铺装';scene.add(mesh);
+}
+function addGateReaders(){
+ const steel=new T.MeshStandardMaterial({color:0x8b9799,roughness:.44,metalness:.38});
+ const dark=new T.MeshStandardMaterial({color:0x233037,roughness:.71});
+ const display=new T.MeshStandardMaterial({color:0x2d515a,emissive:0x16373a,emissiveIntensity:.28,roughness:.43});
+ const open=new T.MeshBasicMaterial({color:0x66cda6});
+ const glass=new T.MeshStandardMaterial({color:0x99bdba,transparent:true,opacity:.48,roughness:.19,depthWrite:false});
+ const c=Math.cos(2.38),s=Math.sin(2.38),group=new T.Group();
+ function box(u,z,h,w,d,y,m){
+  const part=new T.Mesh(new T.BoxGeometry(.86*w,y,.86*d),m);
+  part.position.set(271+.86*(u*c-z*s),h,-391-.86*(u*s+z*c));part.rotation.y=2.38;group.add(part);
+ }
+ for(const mid of [-16.9,16.9]){
+  for(const offset of [-.66,.66]){
+   const u=mid+offset;
+   box(u,.42,1.085,.25,1.61,.82,steel);
+   box(u,.42,1.516,.25,1.64,.044,dark);
+   box(u,-.393,1.39,.19,.02,.035,open);
+   // Glass wings are parked alongside each housing, not across the pedestrian gap.
+   box(u-Math.sign(offset)*.093,1.08,1.235,.04,.66,.51,glass);
+  }
+  for(const [off,v,front] of [[.66,-.18,-1],[-.66,.97,1]]){
+   const u=mid+off;
+   box(u,v,1.705,.066,.07,.37,steel);
+   box(u,v,1.998,.22,.095,.313,dark);
+   box(u,v+front*.055,1.994,.175,.017,.245,display);
+   box(u,v+front*.064,1.902,.09,.008,.013,open);
+  }
+ }
+ group.name='人行闸机静态展示 · 开启';scene.add(group);
 }
 function initLake(){
  const cream=new T.MeshStandardMaterial({color:0xfffbec,roughness:.76}), wing=new T.MeshStandardMaterial({color:0xe9e5d7,roughness:.86});
@@ -278,7 +310,7 @@ const POI=[
  ['校园西侧的学生宿舍区；只漫游公共室外空间。',''],
  ['信息学院和爱恩学院之间，二层连廊下方是敞开的地面通道。可从两端穿行。','']
 ];
-POI[0][0]='一号门的车道有栏杆。面朝校园，从两侧门房外的人行步道进出；漫游起点在右侧步道。';
+POI[0][0]='一号门的车道有栏杆。面朝校园，行人走两侧门楼的有顶通道，从门楼塔身和门房之间穿过。漫游起点正对右侧人行口。闸机为场景模型，保持开启，不调用摄像头。';
 let grid=null;
 const modes=[
  {id:'day',label:'晴日',sky:0xb8d0dc,sun:0xffe8c6,amb:0xe9f2ff,ground:0x758774,power:2.3,hemi:1.36,fill:.22,near:[200,122],far:[500,312],ex:1.08,pos:[-240,330,210]},
@@ -457,11 +489,11 @@ try{
  const sun=new T.DirectionalLight(0xffe8c5,2.45);sun.position.set(-240,330,210);scene.add(sun);
  const fill=new T.DirectionalLight(0xc1e0e9,.32);fill.position.set(120,75,-220);scene.add(fill);liveLights={hemi,sun,fill}; lighting('day');
  if(!('DecompressionStream' in self))throw Error('BROWSER');
- const response=await fetch('./campus.mesh.gz');
+ const response=await fetch('./campus.mesh.gz?v=9');
  if(!response.ok||!response.body)throw Error('MODEL');
  $('#loadText').textContent='正在构建全校三维场景…';
  const bytes=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
- decode(bytes);addGateWalks();initLake();fieldStamps();go(0);resize();new ResizeObserver(resize).observe(view);
+ decode(bytes);addGateWalks();addGateReaders();initLake();fieldStamps();go(0);resize();new ResizeObserver(resize).observe(view);
  $('#status').hidden=true;view.dataset.ready='true';
 }catch(err){
  console.error('Campus viewer:',err);$('#loadText').textContent='暂时无法加载三维漫游';$('#loadHelp').textContent='请使用新版 Chrome、Edge 或 Safari 打开网页，并确认开启了硬件加速。';
