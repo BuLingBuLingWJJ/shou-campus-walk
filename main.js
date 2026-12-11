@@ -106,6 +106,13 @@ function groundAt(x,z){
   return false;
  }))height=.55;
  if(plan.trackShapes.some(p=>inPoly(p,x,z)))height=.67;
+ // Theatre plaza and shallow steps are kept traversable at their actual rendered height.
+ const hx=x-193.5,hz=z+190,wing=Math.sqrt(1-.975**2),u=hx*wing-hz*.975,v=hx*.975+hz*wing;
+ if(Math.abs(u)<7.2&&v>=23.15&&v<=47.8)height=Math.max(height,.712-.146*clamps((v-38.45)/9.35,0,1));
+ if(Math.abs(u)<11.16&&v+.039*u*u>=18.5&&v+.039*u*u<=25.15){
+  height=Math.max(height,.73);
+  for(let j=5;j>=0;j--)if(Math.abs(u)<=9.02+.32*j&&v+.039*u*u<=20.38+.51*j)height=Math.max(height,1.18-.074*j);
+ }
  return height;
 }
 function removeStrayTrunks(f32,ix,label){
@@ -126,7 +133,7 @@ function decode(buf){
  let addr=4+len; const mats=new Map();
  function material(m,label){
   if(mats.has(label))return mats.get(label);
-  const water=/水面|外河/.test(label), glaze=/玻璃|反射窗|钢窗/.test(label), grass=/草[坪地壤绿]|叶簇|树种|花[坛色]/.test(label), asphalt=/沥青|市政道路|跑道/.test(label), stone=/石[材板边柱]|[砌小灰]砖|混凝土|浅石面|步道|硬质场地/.test(label), brick=/砌砖|小砖|灰砖|青灰砖/.test(label);
+  const water=/水面|外河/.test(label), glaze=/玻璃|反射窗|钢窗/.test(label), grass=/草[坪地壤绿]|叶簇|树种|花[坛色]/.test(label), asphalt=/沥青|市政道路|跑道/.test(label), stone=/石[材板边柱]|[砌小灰]砖|混凝土|浅石面|步道|硬质场地|爱恩学院深灰棕外墙|剧场.*广场/.test(label), brick=/砌砖|小砖|灰砖|青灰砖|爱恩学院深灰棕外墙/.test(label);
   const mat=new T.MeshStandardMaterial({color:new T.Color(m[0],m[1],m[2]),roughness:water?.22:glaze?.28:asphalt?.87:Math.max(.47,m[3]),metalness:glaze?.25:Math.min(water?.25:.14,m[4]),side:T.DoubleSide});
   if(water||grass||asphalt||stone||glaze){
    const kind=water?'water':grass?'grass':asphalt?'asphalt':glaze?'glass':brick?'brick':/步道|广场|硬质/.test(label)?'pavers':'stone';
@@ -573,7 +580,7 @@ try{
  const sun=new T.DirectionalLight(0xffe8c5,2.45);sun.position.set(-240,330,210);scene.add(sun);
  const fill=new T.DirectionalLight(0xc1e0e9,.32);fill.position.set(120,75,-220);scene.add(fill);liveLights={hemi,sun,fill}; lighting('day');
  if(!('DecompressionStream' in self))throw Error('BROWSER');
- const response=await fetch('./campus.mesh.gz?v=16');
+ const response=await fetch('./campus.mesh.gz?v=17');
  if(!response.ok||!response.body)throw Error('MODEL');
  $('#loadText').textContent='正在构建全校三维场景…';
  const bytes=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
