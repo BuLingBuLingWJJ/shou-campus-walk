@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#162828"><meta name="description" content="从一号门出发，在浏览器里自由漫游上海海洋大学临港校区的 Blender 三维复原模型。">
+<title>上海海洋大学 · 临港校园漫游</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main id="walk" aria-label="上海海洋大学临港校区三维漫游">
+<canvas id="view" aria-label="校园三维场景，方向键移动，可拖动转头" tabindex="0"></canvas>
+<header class="brand"><div class="seal" aria-hidden="true">海</div><div><p>LINGANG CAMPUS WALK</p><h1>上海海洋大学</h1></div></header>
+<div class="map card" id="mapPanel">
+ <div class="map-head"><span>校园地图</span><button id="toggleMap" aria-expanded="true" aria-controls="mapArea" aria-label="收起地图">−</button></div>
+ <div id="mapArea"><canvas id="map" width="320" height="276" aria-label="校园地图，蓝点和箭头标示当前位置与方向"></canvas><div class="map-meta"><span>▲ 北</span><span>临港校区</span></div></div>
+</div>
+<div id="cross" aria-hidden="true"></div>
+<div id="guide" class="card">
+ <button id="gotoToggle" aria-controls="places" aria-expanded="false">⌖ 地标</button>
+ <button id="home" title="回到一号门">↶ 一号门</button>
+ <button id="lock" title="锁定鼠标；按 Esc 退出">鼠标视角</button>
+ <button id="about" aria-controls="notice" aria-expanded="false">说明</button>
+ <div id="places" hidden aria-label="地标捷径"></div>
+</div>
+<aside class="card" id="notice" hidden><strong>随便走，不跟路线</strong><p>电脑：WASD 或方向键移动，拖动转头，Shift 快走。手机：用左下方向键走，拖动画面转头。</p><p>这是临港校区 Blender 模型的个人三维复原。部分建筑高度与立面为估建；漫游以校园室外空间为主，不开放建筑内部。</p></aside>
+<div id="touch" aria-label="移动方向">
+ <button data-key="w" aria-label="向前">▲</button><button data-key="a" aria-label="向左">◀</button><button data-key="s" aria-label="向后">▼</button><button data-key="d" aria-label="向右">▶</button>
+</div>
+<div id="hint">WASD 移动 · 拖动转头 · Shift 快走</div>
+<div id="status" role="status" aria-live="polite"><div class="loading card"><div class="seal">海</div><p id="loadText">正在加载临港校区…</p><span id="loadHelp">首次加载后即可自由漫游</span></div></div>
+</main>
+<script type="module" src="./main.js"></script>
+</body></html>
