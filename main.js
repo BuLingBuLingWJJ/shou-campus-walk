@@ -3,13 +3,15 @@ const $=s=>document.querySelector(s), view=$('#view'), map=$('#map'), ctx=map.ge
 const coarse=matchMedia('(pointer:coarse)').matches;
 const point=(x,z,tx,tz,label)=>({x,z,tx,tz,label});
 const academicPoints=[[-7,38.9,43.108,38.076,"第一教学楼","一教","https://hqc.shou.edu.cn/2024/0822/c9765a333088/page.htm"],[-3,-30.825,28.05,-27.62,"第二教学楼","二教","https://hqc.shou.edu.cn/2024/0822/c9765a333088/page.htm"],[49.25,-102.65,73.921,-92.245,"第三教学楼","三教","https://hqc.shou.edu.cn/2024/0822/c9765a333088/page.htm"],[93.03,-146.85,132.239,-151.038,"第四教学楼","四教","https://hqc.shou.edu.cn/2024/0822/c9765a333088/page.htm"],[92.21,-274.69,99.732,-292.43,"信息学院","","https://xxxy.shou.edu.cn/2023/0708/c18025a320215/page.psp"],[32.58,-307.72,27.799,-325.811,"爱恩学院","","https://ien.shou.edu.cn/_t1954/2013/1113/c2150a139517/page.htm"],[-33.55,-276.66,-22.453,-262.66,"工程学院","","https://hqc.shou.edu.cn/2024/0822/c9765a333088/page.htm"],[-114.67,-223.22,-114.3,-236.464,"食品学院","","https://hqc.shou.edu.cn/2024/0822/c9765a333088/page.htm"],[-148.5,-216.81,-165.202,-236.432,"水产与生命学院","","https://hqc.shou.edu.cn/2024/0822/c9765a333088/page.htm"]];
-const LANDMARK_SECTIONS=['校园地标','教学楼','学院楼'];
+const facilities=[[-8,160,30.1,152.7,"第一餐厅","一餐","https://hqc.shou.edu.cn/2024/0822/c9765a333088/page.htm","一餐在室外网球场东侧；漫游落点在求志路、餐厅西侧。"],[-110,192,-100.2,161.2,"第二餐厅","二餐","https://hqc.shou.edu.cn/2024/0822/c9765a333088/page.htm","二餐在室外网球场西侧；漫游落点在锦程路。"],[-98,-360,-79.2,-356.8,"第三餐厅","三餐","https://hqc.shou.edu.cn/2024/0822/c9765a333088/page.htm","三餐靠近研究生公寓；漫游落点在餐厅西侧步道。"],[160,138,161.2,104.0,"大学生活动中心","大活","https://hqc.shou.edu.cn/2024/0822/c9765a333088/page.htm","总平图标注为学生活动中心；漫游落点在建筑南侧室外步道。"]];
+const LANDMARK_SECTIONS=['校园地标','教学楼','学院楼','生活设施'];
 const academicLandmark=(x,z,tx,tz,label,short,source,i)=>({...point(x,z,tx,tz,label),mx:tx,mz:tz,section:i<4?1:2,short,source});
 const starts=[
  point(296.52,-417.76,271,-391,'一号门'),point(195,-320,179,-301,'校训墙 · 校友之家'),
  point(-55,-44,-59,-94,'图书馆'),point(-105,-78,-120,-79,'鹅岛'),
  point(-232,-115,-230,-133,'听涛桥'),point(-311,-241,-270,-281,'学生宿舍'),
- ...academicPoints.map((r,i)=>academicLandmark(...r,i))
+ ...academicPoints.map((r,i)=>academicLandmark(...r,i)),
+ ...facilities.map(([x,z,tx,tz,label])=>({...point(x,z,tx,tz,label),mx:tx,mz:tz,section:3}))
 ];
 let plan, blocks=[], water=[], roads=[], scene, camera, renderer, x=0,y=2,z=0,yaw=0,pitch=0,dirDirty=true,last=0, raf=0, current=0, drag=null, mapReady=false;
 let guideRoute=null, activePoi=0, lastFocus=null, photoURL=null, toastTimer=0, liveLights=null, envId='day';
@@ -106,6 +108,19 @@ function groundAt(x,z){
  if(plan.trackShapes.some(p=>inPoly(p,x,z)))height=.67;
  return height;
 }
+function removeStrayTrunks(f32,ix,label){
+ if(label!=='树干')return ix;
+ const c=Math.cos(2.38),k=Math.sin(2.38),indices=new ix.constructor(ix.length);
+ let j=0;
+ for(let i=0;i<ix.length;i+=3){
+  const a=ix[i]*3,b=ix[i+1]*3,d=ix[i+2]*3;
+  const x=(f32[a]+f32[b]+f32[d])/3-179,z=(f32[a+2]+f32[b+2]+f32[d+2])/3+301.5;
+  const u=x*c-z*k,v=-x*k-z*c;
+  if((u/7.65)**2+((v+5.7)/3.74)**2<1.12)continue;
+  indices[j++]=ix[i];indices[j++]=ix[i+1];indices[j++]=ix[i+2];
+ }
+ return indices.subarray(0,j);
+}
 function decode(buf){
  const dv=new DataView(buf), len=dv.getUint32(0,true), {mesh,plan:p}=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,len)));
  let addr=4+len; const mats=new Map();
@@ -145,7 +160,7 @@ function decode(buf){
   const ix=short?new Uint16Array(buf.slice(addr,addr+ni*2)):new Uint32Array(buf.slice(addr,addr+ni*4));addr+=ix.byteLength;
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.BufferAttribute(f32,3));
-  g.setAttribute('normal',new T.BufferAttribute(n8,3,true));g.setIndex(new T.BufferAttribute(ix,1));g.computeBoundingSphere();
+  g.setAttribute('normal',new T.BufferAttribute(n8,3,true));g.setIndex(new T.BufferAttribute(removeStrayTrunks(f32,ix,label),1));g.computeBoundingSphere();
   const m=new T.Mesh(g,material(mat,label));m.name=label;scene.add(m);
  }
  if(addr!==buf.byteLength)throw Error('模型校验失败');
@@ -362,9 +377,9 @@ function placeGroup(host,section){
  const title=document.createElement('h3');title.textContent=LANDMARK_SECTIONS[section];wrap.append(title);
  const buttons=document.createElement('div');buttons.className='poiButtons';wrap.append(buttons);host.append(wrap);return buttons;
 }
-const shortcutGroups=LANDMARK_SECTIONS.map((_,i)=>placeGroup($('#places'),i));
+const shortcutGroups=LANDMARK_SECTIONS.slice(0,3).map((_,i)=>placeGroup($('#places'),i));
 starts.forEach((p,i)=>{
- const parent=shortcutGroups[p.section??0],b=document.createElement('button');b.textContent=p.label;b.onclick=()=>go(i);parent.append(b);
+ const parent=shortcutGroups[p.section??0];if(!parent)return;const b=document.createElement('button');b.textContent=p.label;b.onclick=()=>go(i);parent.append(b);
 });
 const POI=[
  ['从新华东路之外的镜头不同，这里从海大一号门正面进校园。','https://dag.shou.edu.cn/2024/0626/c18254a332180/page.htm'],
@@ -373,7 +388,8 @@ const POI=[
  ['鹅岛在图书馆附近。导航终点是湖岸观察点，不用过水。','https://www.shou.edu.cn/2011/1029/c147a24614/page.htm'],
  ['从侧面看听涛桥的桥拱，或沿桥头继续走。','https://dag.shou.edu.cn/2024/0709/c18254a332422/page.htm'],
  ['校园西侧的学生宿舍区；只漫游公共室外空间。',''],
- ...academicPoints.map((r,i)=>[i<4?r[5]+'的位置按学校总平图校准。直接前往会停在室外步道。':'学院附近的室外落点，不进入建筑内部。',r[6]])
+ ...academicPoints.map((r,i)=>[i<4?r[5]+'的位置按学校总平图校准。直接前往会停在室外步道。':'学院附近的室外落点，不进入建筑内部。',r[6]]),
+ ...facilities.map(r=>[r[7],r[6]])
 ];
 POI[0][0]='一号门的车道有栏杆。面朝校园，行人走两侧门楼的有顶通道，从门楼下原有的人行通道穿过。漫游从校门正前方开始。步行进校请走车栏右侧的人行通道。闸机设在通道入口，场景里保持开启，不调用摄像头。';
 let grid=null;
@@ -432,7 +448,7 @@ function prepareAtlas(){
 function paintAtlas(){
  if(!plan||$('#atlas').hidden)return;const c=atlasCtx;c.drawImage(atlasBG,0,0);drawRouteOn(c,atlasPos,4.8);
  const [a,b]=atlasPos(x,z);c.save();c.translate(a,b);c.rotate(yaw);c.fillStyle='#087da5';c.strokeStyle='#fff';c.lineWidth=2.4;c.beginPath();c.moveTo(0,-13);c.lineTo(8,7);c.lineTo(0,3);c.lineTo(-8,7);c.closePath();c.fill();c.stroke();c.restore();
- for(let i=0;i<starts.length;i++){let p=starts[i],xy=atlasPos(p.mx??p.x,p.mz??p.z),is=i===activePoi;c.strokeStyle='#fcfff1';c.fillStyle=is?'#254f3c':p.section===1?'#375e80':p.section===2?'#795e43':'#528169';c.lineWidth=is?2.8:1.5;c.beginPath();c.arc(xy[0],xy[1],is?13:9,0,Math.PI*2);c.fill();c.stroke();c.fillStyle='white';c.font='bold 11px sans-serif';c.textAlign='center';c.fillText(String(i+1),xy[0],xy[1]+4);}
+ for(let i=0;i<starts.length;i++){let p=starts[i],xy=atlasPos(p.mx??p.x,p.mz??p.z),is=i===activePoi;c.strokeStyle='#fcfff1';c.fillStyle=is?'#254f3c':p.section===1?'#375e80':p.section===2?'#795e43':p.section===3?'#795389':'#528169';c.lineWidth=is?2.8:1.5;c.beginPath();c.arc(xy[0],xy[1],is?13:9,0,Math.PI*2);c.fill();c.stroke();c.fillStyle='white';c.font='bold 11px sans-serif';c.textAlign='center';c.fillText(String(i+1),xy[0],xy[1]+4);}
  c.textAlign='left';
 }
 function poi(i){
@@ -557,7 +573,7 @@ try{
  const sun=new T.DirectionalLight(0xffe8c5,2.45);sun.position.set(-240,330,210);scene.add(sun);
  const fill=new T.DirectionalLight(0xc1e0e9,.32);fill.position.set(120,75,-220);scene.add(fill);liveLights={hemi,sun,fill}; lighting('day');
  if(!('DecompressionStream' in self))throw Error('BROWSER');
- const response=await fetch('./campus.mesh.gz?v=14');
+ const response=await fetch('./campus.mesh.gz?v=16');
  if(!response.ok||!response.body)throw Error('MODEL');
  $('#loadText').textContent='正在构建全校三维场景…';
  const bytes=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
