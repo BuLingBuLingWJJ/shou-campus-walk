@@ -2,8 +2,9 @@ import * as T from './three.module.js';
 const $=s=>document.querySelector(s), view=$('#view'), map=$('#map'), ctx=map.getContext('2d');
 const coarse=matchMedia('(pointer:coarse)').matches;
 const point=(x,z,tx,tz,label)=>({x,z,tx,tz,label});
+const rightGateEntry=point(269.73562,-407.05901,256.97614,-393.6771,'一号门人行口');
 const starts=[
- point(269.73562,-407.05901,256.97614,-393.6771,'一号门'),point(195,-320,179,-301,'校训墙 · 校友之家'),
+ point(296.52,-417.76,271,-391,'一号门'),point(195,-320,179,-301,'校训墙 · 校友之家'),
  point(-55,-44,-59,-94,'图书馆'),point(-105,-78,-120,-79,'鹅岛'),
  point(-232,-115,-230,-133,'听涛桥'),point(-311,-241,-270,-281,'学生宿舍'),
  point(58.6,-286.1,58.6,-309,'两院连廊')
@@ -50,14 +51,14 @@ function valid(x,z){
  if(!corridorOpen(x,z)&&blocks.some(p=>inPoly(p,x,z)))return false;
  return bridgeAt(x,z)!==null||!water.some(p=>inPoly(p,x,z));
 }
-function go(i){
+function go(i,waypoint=starts[i]){
  if(!plan)return;
- setWatch(false,false);clearRoute(false); const p=starts[i];x=p.x;z=p.z; current=i;
+ setWatch(false,false);clearRoute(false); const p=waypoint;x=p.x;z=p.z; current=i;
  if(!valid(x,z)){
   outer:for(let r=2;r<40;r+=2)for(let a=0;a<Math.PI*2;a+=.35){const px=x+r*Math.cos(a),pz=z+r*Math.sin(a);if(valid(px,pz)){x=px;z=pz; break outer;}}
  }
  y=(bridgeAt(x,z)??groundAt(x,z))+1.66;
- yaw=Math.atan2(p.tx-x,-(p.tz-z));pitch=i===0?.065:0;
+ yaw=Math.atan2(p.tx-x,-(p.tz-z));pitch=i===0&&p===starts[0]?.065:0;
  $('#places').hidden=true;$('#gotoToggle').setAttribute('aria-expanded','false');mark();
 }
 function groundAt(x,z){
@@ -301,7 +302,7 @@ function toggle(id,menu){const el=$(menu),v=el.hidden;el.hidden=!v;$(id).setAttr
 $('#toggleMap').onclick=()=>{const v=toggle('#toggleMap','#mapArea');$('#toggleMap').textContent=v?'−':'+';$('#toggleMap').setAttribute('aria-label',v?'收起地图':'展开地图');if(v)drawMap();};
 $('#gotoToggle').onclick=()=>toggle('#gotoToggle','#places');
 $('#home').onclick=()=>go(0);
-starts.forEach((p,i)=>{const b=document.createElement('button');b.textContent=p.label;b.onclick=()=>go(i);$('#places').append(b);});
+starts.forEach((p,i)=>{const b=document.createElement('button');b.textContent=p.label;b.onclick=()=>go(i);$('#places').append(b);if(i===0){const entry=document.createElement('button');entry.textContent='一号门人行口';entry.onclick=()=>go(0,rightGateEntry);$('#places').append(entry);}});
 const POI=[
  ['从新华东路之外的镜头不同，这里从海大一号门正面进校园。','https://dag.shou.edu.cn/2024/0626/c18254a332180/page.htm'],
  ['校训墙刻有“勤朴忠实”，后方是校友之家。','https://www.shou.edu.cn/2024/0919/c147a333558/page.htm'],
@@ -311,7 +312,7 @@ const POI=[
  ['校园西侧的学生宿舍区；只漫游公共室外空间。',''],
  ['信息学院和爱恩学院之间，二层连廊下方是敞开的地面通道。可从两端穿行。','']
 ];
-POI[0][0]='一号门的车道有栏杆。面朝校园，行人走两侧门楼的有顶通道，从门楼下原有的人行通道穿过。漫游起点正对右侧人行口。闸机设在通道入口，场景里保持开启，不调用摄像头。';
+POI[0][0]='一号门的车道有栏杆。面朝校园，行人走两侧门楼的有顶通道，从门楼下原有的人行通道穿过。漫游从校门正前方开始。步行进校请走车栏右侧的人行通道，也可在地标中选「一号门人行口」。闸机设在通道入口，场景里保持开启，不调用摄像头。';
 let grid=null;
 const modes=[
  {id:'day',label:'晴日',sky:0xb8d0dc,sun:0xffe8c6,amb:0xe9f2ff,ground:0x758774,power:2.3,hemi:1.36,fill:.22,near:[200,122],far:[500,312],ex:1.08,pos:[-240,330,210]},
