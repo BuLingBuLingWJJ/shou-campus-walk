@@ -106,6 +106,9 @@ function groundAt(x,z){
   return false;
  }))height=.55;
  if(plan.trackShapes.some(p=>inPoly(p,x,z)))height=.67;
+ const gu=((x-358)-(z+43))*Math.SQRT1_2,gv=(-(x-358)-(z+43))*Math.SQRT1_2;
+ if(gu>-35.9&&gu<-8.4&&gv>8.12&&gv<34.5)height=Math.max(height,.655);
+ if(gu>-17.2&&gu<-8.45&&gv>34.43&&gv<41.47)height=Math.max(height,.63);
  // Theatre plaza and shallow steps are kept traversable at their actual rendered height.
  const hx=x-193.5,hz=z+190,wing=Math.sqrt(1-.975**2),u=hx*wing-hz*.975,v=hx*.975+hz*wing;
  if(Math.abs(u)<7.2&&v>=23.15&&v<=47.8)height=Math.max(height,.712-.146*clamps((v-38.45)/9.35,0,1));
@@ -597,7 +600,7 @@ try{
  const sun=new T.DirectionalLight(0xffe8c5,2.45);sun.position.set(-240,330,210);scene.add(sun);
  const fill=new T.DirectionalLight(0xc1e0e9,.32);fill.position.set(120,75,-220);scene.add(fill);liveLights={hemi,sun,fill}; lighting('day');
  if(!('DecompressionStream' in self))throw Error('BROWSER');
- const response=await fetch('./campus.mesh.gz?v=17');
+ const response=await fetch('./campus.mesh.gz?v=19');
  if(!response.ok||!response.body)throw Error('MODEL');
  $('#loadText').textContent='正在构建全校三维场景…';
  const bytes=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
