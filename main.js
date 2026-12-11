@@ -236,7 +236,6 @@ document.querySelectorAll('[data-key]').forEach(b=>{
 function toggle(id,menu){const el=$(menu),v=el.hidden;el.hidden=!v;$(id).setAttribute('aria-expanded',String(v));return v;}
 $('#toggleMap').onclick=()=>{const v=toggle('#toggleMap','#mapArea');$('#toggleMap').textContent=v?'−':'+';$('#toggleMap').setAttribute('aria-label',v?'收起地图':'展开地图');if(v)drawMap();};
 $('#gotoToggle').onclick=()=>toggle('#gotoToggle','#places');
-$('#about').onclick=()=>toggle('#about','#notice');
 $('#home').onclick=()=>go(0);
 starts.forEach((p,i)=>{const b=document.createElement('button');b.textContent=p.label;b.onclick=()=>go(i);$('#places').append(b);});
 const POI=[

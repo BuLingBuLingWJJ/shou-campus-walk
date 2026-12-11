@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="build" content="walk-2026-12-v4"><meta name="theme-color" content="#162828"><meta name="description" content="从一号门出发，在浏览器里自由漫游上海海洋大学临港校区的 Blender 三维复原模型。">
+<meta name="build" content="walk-2026-12-v5"><meta name="theme-color" content="#162828"><meta name="description" content="从一号门出发，在浏览器里自由漫游上海海洋大学临港校区的 Blender 三维复原模型。">
 <title>上海海洋大学 · 临港校园漫游</title>
 <link rel="stylesheet" href="./style.css?v=3">
 </head>
@@ -22,11 +22,9 @@
  <button id="envToggle" aria-controls="environment" aria-expanded="false">光线</button>
  <button id="photo" aria-label="拍一张校园照片">留影</button>
  <button id="fieldGuide" aria-controls="fieldModal">探索</button>
- <button id="about" aria-controls="notice" aria-expanded="false">说明</button>
  <div id="places" hidden aria-label="地标捷径"></div>
  <div id="environment" hidden aria-label="光线选择"></div>
 </div>
-<aside class="card" id="notice" hidden><strong>随便走，不跟路线</strong><p>电脑：WASD 或方向键移动，拖动转头，Shift 快走。手机：用左下方向键走，拖动画面转头。</p><p>这是临港校区 Blender 模型的个人三维复原。部分建筑高度与立面为估建；漫游以校园室外空间为主，不开放建筑内部。地图可选地标跳转或显示步行路线，不限制自由行走。</p></aside>
 <div id="touch" aria-label="移动方向">
  <button data-key="w" aria-label="向前">▲</button><button data-key="a" aria-label="向左">◀</button><button data-key="s" aria-label="向后">▼</button><button data-key="d" aria-label="向右">▶</button>
 </div>
@@ -54,5 +52,5 @@
 <div id="hint">WASD 移动 · 拖动转头 · Shift 快走</div>
 <div id="status" role="status" aria-live="polite"><div class="loading card"><div class="seal">海</div><p id="loadText">正在加载临港校区…</p><span id="loadHelp">首次加载后即可自由漫游</span></div></div>
 </main>
-<script type="module" src="./main.js?v=4"></script>
+<script type="module" src="./main.js?v=5"></script>
 </body></html>
