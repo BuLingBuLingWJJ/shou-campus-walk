@@ -4,7 +4,7 @@ const coarse=matchMedia('(pointer:coarse)').matches;
 const point=(x,z,tx,tz,label)=>({x,z,tx,tz,label});
 const starts=[
  point(296.52,-417.76,271,-391,'一号门'),point(195,-320,179,-301,'校训墙 · 校友之家'),
- point(-55,-44,-59,-94,'图书馆'),point(-105,-78,-120,-79,'公镠岛 · 鹅岛'),
+ point(-55,-44,-59,-94,'图书馆'),point(-105,-78,-120,-79,'鹅岛'),
  point(-232,-115,-230,-133,'听涛桥'),point(-311,-241,-270,-281,'学生宿舍')
 ];
 let plan, blocks=[], water=[], roads=[], scene, camera, renderer, x=0,y=2,z=0,yaw=0,pitch=0,dirDirty=true,last=0, raf=0, current=0, drag=null, mapReady=false;
@@ -243,7 +243,7 @@ const POI=[
  ['从新华东路之外的镜头不同，这里从海大一号门正面进校园。','https://dag.shou.edu.cn/2024/0626/c18254a332180/page.htm'],
  ['校训墙刻有“勤朴忠实”，后方是校友之家。','https://www.shou.edu.cn/2024/0919/c147a333558/page.htm'],
  ['图文信息中心是校园的地标。建议先看图书馆，再沿湖边向鹅岛走。','https://www.shou.edu.cn/2008/1005/c147a30791/page.psp'],
- ['公镠岛，校友常说的鹅岛。导航终点在湖岸可观赏处，不越水。','https://www.shou.edu.cn/2011/1029/c147a24614/page.htm'],
+ ['鹅岛在图书馆附近。导航终点是湖岸观察点，不用过水。','https://www.shou.edu.cn/2011/1029/c147a24614/page.htm'],
  ['从侧面看听涛桥的桥拱，或沿桥头继续走。','https://dag.shou.edu.cn/2024/0709/c18254a332422/page.htm'],
  ['校园西侧的学生宿舍区；只漫游公共室外空间。','']
 ];
