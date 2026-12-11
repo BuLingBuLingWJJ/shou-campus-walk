@@ -2,7 +2,6 @@ import * as T from './three.module.js';
 const $=s=>document.querySelector(s), view=$('#view'), map=$('#map'), ctx=map.getContext('2d');
 const coarse=matchMedia('(pointer:coarse)').matches;
 const point=(x,z,tx,tz,label)=>({x,z,tx,tz,label});
-const rightGateEntry=point(269.73562,-407.05901,256.97614,-393.6771,'一号门人行口');
 const academicPoints=[[-7,38.9,43.108,38.076,"第一教学楼","一教","https://hqc.shou.edu.cn/2024/0822/c9765a333088/page.htm"],[-3,-30.825,28.05,-27.62,"第二教学楼","二教","https://hqc.shou.edu.cn/2024/0822/c9765a333088/page.htm"],[49.25,-102.65,73.921,-92.245,"第三教学楼","三教","https://hqc.shou.edu.cn/2024/0822/c9765a333088/page.htm"],[93.03,-146.85,132.239,-151.038,"第四教学楼","四教","https://hqc.shou.edu.cn/2024/0822/c9765a333088/page.htm"],[92.21,-274.69,99.732,-292.43,"信息学院","","https://xxxy.shou.edu.cn/2023/0708/c18025a320215/page.psp"],[32.58,-307.72,27.799,-325.811,"爱恩学院","","https://ien.shou.edu.cn/_t1954/2013/1113/c2150a139517/page.htm"],[-33.55,-276.66,-22.453,-262.66,"工程学院","","https://hqc.shou.edu.cn/2024/0822/c9765a333088/page.htm"],[-114.67,-223.22,-114.3,-236.464,"食品学院","","https://hqc.shou.edu.cn/2024/0822/c9765a333088/page.htm"],[-148.5,-216.81,-165.202,-236.432,"水产与生命学院","","https://hqc.shou.edu.cn/2024/0822/c9765a333088/page.htm"]];
 const LANDMARK_SECTIONS=['校园地标','教学楼','学院楼'];
 const academicLandmark=(x,z,tx,tz,label,short,source,i)=>({...point(x,z,tx,tz,label),mx:tx,mz:tz,section:i<4?1:2,short,source});
@@ -93,9 +92,11 @@ function go(i,waypoint=starts[i]){
  yaw=Math.atan2(p.tx-x,-(p.tz-z));pitch=i===0&&p===starts[0]?.065:0;
  $('#places').hidden=true;$('#gotoToggle').setAttribute('aria-expanded','false');mark();
 }
+function forecourtHeight(v){return .31+(.6505-.31)*clamps((v+58)/23,0,1);}
 function groundAt(x,z){
  const X=x-271,Z=z+391,gx=(X*Math.cos(2.38)-Z*Math.sin(2.38))/.86,gz=(-X*Math.sin(2.38)-Z*Math.cos(2.38))/.86;
  if(Math.abs(Math.abs(gx)-13.95)<.70&&gz>-17&&gz<11)return .675;
+ if(Math.abs(gx)<18&&gz>-58&&gz<=6)return forecourtHeight(gz);
  let height=.04;
  if(roads.some(p=>{
   if(x<p.b[0]-p.w||x>p.b[2]+p.w||z<p.b[1]-p.w||z>p.b[3]+p.w)return false;
@@ -181,6 +182,23 @@ function addPlazaLanding(){
  const p=plazaWalkSurfaces.at(-1),vertices=[...p.from.map(([x,z])=>[x,p.a[2]+.007,z]),...p.to.map(([x,z])=>[x,p.end[2]+.007,z])];
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(vertices.flat(),3));g.setIndex([0,1,2,1,3,2]);g.computeVertexNormals();
  const m=new T.Mesh(g,new T.MeshStandardMaterial({color:0xc7c0aa,roughness:.9,side:T.DoubleSide}));m.name='中央圆广场 · 水上步道接岸';scene.add(m);
+}
+function addGateForecourt(){
+ const c=Math.cos(2.38),s=Math.sin(2.38);
+ function span(tag,a,b,v0,v1,mat,dy=0){
+  const verts=[],idx=[];
+  const n=Math.ceil((v1-v0)/.9);
+  for(let i=0;i<=n;i++){
+   const v=v0+(v1-v0)*i/n,h=forecourtHeight(v)+dy;
+   for(const u of [a,b])verts.push(271+.86*(u*c-v*s),h,-391-.86*(u*s+v*c));
+   if(i<n){const k=2*i;idx.push(k,k+1,k+2,k+1,k+3,k+2);}
+  }
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(verts,3));g.setIndex(idx);g.computeVertexNormals();const deck=new T.Mesh(g,mat);deck.name=tag;scene.add(deck);
+ }
+ const asphalt=scene.children.find(o=>o.name==='一号门 · 沥青')?.material??new T.MeshStandardMaterial({color:0x4d4e50,roughness:.87,side:T.DoubleSide});
+ const strip=scene.children.find(o=>o.name==='一号门 · 导流黄漆')?.material??new T.MeshStandardMaterial({color:0xc6a950,roughness:.76,side:T.DoubleSide});
+ span('一号门门前铺装顺接',-18,18,-58,-33.08,asphalt);
+ span('一号门门前中心线接缝',-.06,.06,-47,-32.97,strip,.012);
 }
 function addGateWalks(){
  const c=Math.cos(2.38),s=Math.sin(2.38),xyz=[];
@@ -347,7 +365,6 @@ function placeGroup(host,section){
 const shortcutGroups=LANDMARK_SECTIONS.map((_,i)=>placeGroup($('#places'),i));
 starts.forEach((p,i)=>{
  const parent=shortcutGroups[p.section??0],b=document.createElement('button');b.textContent=p.label;b.onclick=()=>go(i);parent.append(b);
- if(i===0){const entry=document.createElement('button');entry.textContent='一号门人行口';entry.onclick=()=>go(0,rightGateEntry);parent.append(entry);}
 });
 const POI=[
  ['从新华东路之外的镜头不同，这里从海大一号门正面进校园。','https://dag.shou.edu.cn/2024/0626/c18254a332180/page.htm'],
@@ -358,7 +375,7 @@ const POI=[
  ['校园西侧的学生宿舍区；只漫游公共室外空间。',''],
  ...academicPoints.map((r,i)=>[i<4?r[5]+'的位置按学校总平图校准。直接前往会停在室外步道。':'学院附近的室外落点，不进入建筑内部。',r[6]])
 ];
-POI[0][0]='一号门的车道有栏杆。面朝校园，行人走两侧门楼的有顶通道，从门楼下原有的人行通道穿过。漫游从校门正前方开始。步行进校请走车栏右侧的人行通道，也可在地标中选「一号门人行口」。闸机设在通道入口，场景里保持开启，不调用摄像头。';
+POI[0][0]='一号门的车道有栏杆。面朝校园，行人走两侧门楼的有顶通道，从门楼下原有的人行通道穿过。漫游从校门正前方开始。步行进校请走车栏右侧的人行通道。闸机设在通道入口，场景里保持开启，不调用摄像头。';
 let grid=null;
 const modes=[
  {id:'day',label:'晴日',sky:0xb8d0dc,sun:0xffe8c6,amb:0xe9f2ff,ground:0x758774,power:2.3,hemi:1.36,fill:.22,near:[200,122],far:[500,312],ex:1.08,pos:[-240,330,210]},
@@ -544,7 +561,7 @@ try{
  if(!response.ok||!response.body)throw Error('MODEL');
  $('#loadText').textContent='正在构建全校三维场景…';
  const bytes=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
- decode(bytes);addPlazaLanding();addGateWalks();addGateReaders();initLake();fieldStamps();go(0);resize();new ResizeObserver(resize).observe(view);
+ decode(bytes);addPlazaLanding();addGateForecourt();addGateWalks();addGateReaders();initLake();fieldStamps();go(0);resize();new ResizeObserver(resize).observe(view);
  $('#status').hidden=true;view.dataset.ready='true';
 }catch(err){
  console.error('Campus viewer:',err);$('#loadText').textContent='暂时无法加载三维漫游';$('#loadHelp').textContent='请使用新版 Chrome、Edge 或 Safari 打开网页，并确认开启了硬件加速。';
