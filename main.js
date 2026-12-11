@@ -128,10 +128,27 @@ function removeStrayTrunks(f32,ix,label){
  }
  return indices.subarray(0,j);
 }
+const collegeFacadeMaterials=Object.freeze({
+ '信息学院 · 褐灰色砌砖':'建筑深灰砖',
+ '爱恩学院深灰棕外墙':'建筑深灰砖',
+ '实景连廊 · 灰褐色砖':'建筑深灰砖',
+ '实景连廊 · 浅灰米色层带':'米白窗套与雨棚石材',
+ '实景连廊 · 深棕窗梃':'排水管和深色窗框',
+ '实景连廊 · 深灰檐面':'蓝灰屋面',
+ '信息学院 · 深灰坡面':'蓝灰屋面',
+ '信息学院 · 深挑檐底面':'米白窗套与雨棚石材',
+ '信息学院 · 浅石饰边和连窗顶层':'米白窗套与雨棚石材',
+ '信息学院 · 暖米色石材':'米白窗套与雨棚石材',
+ '信息学院 · 条纹勒脚':'米白窗套与雨棚石材',
+ '衔接 · 浅色混凝土石框':'米白窗套与雨棚石材'
+});
 function decode(buf){
  const dv=new DataView(buf), len=dv.getUint32(0,true), {mesh,plan:p}=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,len)));
- let addr=4+len; const mats=new Map();
+ let addr=4+len; const mats=new Map(), materialValues=new Map(mesh.map(group=>[group[6],group[5]]));
  function material(m,label){
+  // Match the two adjacent college façades to the same campus materials.
+  const shared=collegeFacadeMaterials[label];
+  if(shared&&materialValues.has(shared))return material(materialValues.get(shared),shared);
   if(mats.has(label))return mats.get(label);
   const water=/水面|外河/.test(label), glaze=/玻璃|反射窗|钢窗/.test(label), grass=/草[坪地壤绿]|叶簇|树种|花[坛色]/.test(label), asphalt=/沥青|市政道路|跑道/.test(label), stone=/石[材板边柱]|[砌小灰]砖|混凝土|浅石面|步道|硬质场地|爱恩学院深灰棕外墙|剧场.*广场/.test(label), brick=/砌砖|小砖|灰砖|青灰砖|爱恩学院深灰棕外墙/.test(label);
   const mat=new T.MeshStandardMaterial({color:new T.Color(m[0],m[1],m[2]),roughness:water?.22:glaze?.28:asphalt?.87:Math.max(.47,m[3]),metalness:glaze?.25:Math.min(water?.25:.14,m[4]),side:T.DoubleSide});
