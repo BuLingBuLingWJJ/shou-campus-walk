@@ -3,7 +3,7 @@ const $=s=>document.querySelector(s), view=$('#view'), map=$('#map'), ctx=map.ge
 const coarse=matchMedia('(pointer:coarse)').matches;
 const point=(x,z,tx,tz,label)=>({x,z,tx,tz,label});
 const starts=[
- point(276.1429,-407.4853,260.1193,-390.6801,'一号门'),point(195,-320,179,-301,'校训墙 · 校友之家'),
+ point(268.0826,-415.1707,252.0591,-398.3655,'一号门'),point(195,-320,179,-301,'校训墙 · 校友之家'),
  point(-55,-44,-59,-94,'图书馆'),point(-105,-78,-120,-79,'鹅岛'),
  point(-232,-115,-230,-133,'听涛桥'),point(-311,-241,-270,-281,'学生宿舍'),
  point(58.6,-286.1,58.6,-309,'两院连廊')
@@ -30,7 +30,7 @@ function inPoly(p,x,z){const [a,b,c,d]=p.b;if(x<a||x>c||z<b||z>d)return false;
  }return inside;
 }
 // Ground clearances from the rendered Blender gate and raised passage, not their roof outlines.
-const gateSolids=[[[257.1835,-401.6904],[259.9727,-404.6158],[263.1041,-401.63],[260.3148,-398.7047]],[[279.2045,-380.6936],[281.9938,-383.619],[285.1252,-380.6333],[282.3359,-377.7079]],[[276.9231,-382.3817],[279.8904,-385.4938],[282.4423,-383.0606],[279.475,-379.9485]],[[268.2876,-395.3212],[269.1659,-396.2423],[276.3237,-389.4175],[275.4453,-388.4963]],[[268.4031,-395.0684],[268.8778,-395.5663],[275.6622,-389.0976],[275.1874,-388.5997]],[[259.5577,-398.9394],[262.525,-402.0515],[265.0769,-399.6183],[262.1096,-396.5062]],[[275.1334,-388.5056],[275.1601,-388.5336],[279.4049,-384.4862],[279.3782,-384.4582]],[[280.5926,-385.1273],[280.8122,-385.3576],[281.0674,-385.1143],[280.8477,-384.884]],[[279.9516,-384.4551],[280.1712,-384.6854],[280.4264,-384.4421],[280.2068,-384.2118]],[[264.4222,-400.5455],[264.6418,-400.7758],[264.897,-400.5325],[264.6774,-400.3022]],[[263.7813,-399.8733],[264.0009,-400.1036],[264.2561,-399.8603],[264.0365,-399.63]]].map(q=>({q,b:bounds(q)}));
+const gateSolids=[[[257.1835,-401.6904],[259.9727,-404.6158],[263.1041,-401.63],[260.3148,-398.7047]],[[279.2045,-380.6936],[281.9938,-383.619],[285.1252,-380.6333],[282.3359,-377.7079]],[[276.9231,-382.3817],[279.8904,-385.4938],[282.4423,-383.0606],[279.475,-379.9485]],[[268.2876,-395.3212],[269.1659,-396.2423],[276.3237,-389.4175],[275.4453,-388.4963]],[[268.4031,-395.0684],[268.8778,-395.5663],[275.6622,-389.0976],[275.1874,-388.5997]],[[259.5577,-398.9394],[262.525,-402.0515],[265.0769,-399.6183],[262.1096,-396.5062]],[[275.1334,-388.5056],[275.1601,-388.5336],[279.4049,-384.4862],[279.3782,-384.4582]],[[280.5926,-385.1273],[280.8122,-385.3576],[281.0674,-385.1143],[280.8477,-384.884]],[[279.9516,-384.4551],[280.1712,-384.6854],[280.4264,-384.4421],[280.2068,-384.2118]],[[264.0669,-399.0574],[264.0936,-399.0854],[268.3384,-395.038],[268.3117,-395.01]],[[264.4222,-400.5455],[264.6418,-400.7758],[264.897,-400.5325],[264.6774,-400.3022]],[[263.7813,-399.8733],[264.0009,-400.1036],[264.2561,-399.8603],[264.0365,-399.63]]].map(q=>({q,b:bounds(q)}));
 const linkSolids=[[[51.905,-292.915],[52.515,-292.915],[52.515,-292.225],[51.905,-292.225]],[[51.905,-301.845],[52.515,-301.845],[52.515,-301.155],[51.905,-301.155]],[[54.875,-292.915],[55.485,-292.915],[55.485,-292.225],[54.875,-292.225]],[[54.875,-301.845],[55.485,-301.845],[55.485,-301.155],[54.875,-301.155]],[[62.295,-292.915],[62.905,-292.915],[62.905,-292.225],[62.295,-292.225]],[[62.295,-301.845],[62.905,-301.845],[62.905,-301.155],[62.295,-301.155]],[[64.165,-292.915],[64.775,-292.915],[64.775,-292.225],[64.165,-292.225]],[[64.165,-301.845],[64.775,-301.845],[64.775,-301.155],[64.165,-301.155]],[[54.805,-292.225],[55.135,-292.225],[55.135,-291.735],[54.805,-291.735]],[[62.715,-292.225],[63.045,-292.225],[63.045,-291.735],[62.715,-291.735]],[[54.805,-301.195],[55.135,-301.195],[55.135,-300.705],[54.805,-300.705]],[[62.715,-301.195],[63.045,-301.195],[63.045,-300.705],[62.715,-300.705]],[[52.035,-304.66],[52.405,-304.66],[52.405,-292.94],[52.035,-292.94]],[[64.315,-304.66],[64.685,-304.66],[64.685,-292.94],[64.315,-292.94]],[[49.32,-291.845],[52.14,-291.845],[52.14,-288.555],[49.32,-288.555]],[[64.585,-291.555],[67.995,-291.555],[67.995,-288.265],[64.585,-288.265]]].map(q=>({q,b:bounds(q)}));
 function nearSolid(p,x,z,r=.18){
  const [a,b,c,d]=p.b;if(x<a-r||x>c+r||z<b-r||z>d+r)return false;
@@ -70,20 +70,6 @@ function groundAt(x,z){
  if(plan.trackShapes.some(p=>inPoly(p,x,z)))height=.67;
  return height;
 }
-function openGateMesh(f32,ix,label){
- if(label!=='一号门 · 深灰伸缩栏')return ix;
- const c=Math.cos(2.38),s=Math.sin(2.38), result=new ix.constructor(ix.length);
- let n=0;
- for(let i=0;i<ix.length;i+=3){
-  const a=ix[i]*3,b=ix[i+1]*3,d=ix[i+2]*3;
-  const dx=(f32[a]+f32[b]+f32[d])/3-271, dz=(f32[a+2]+f32[b+2]+f32[d+2])/3+391;
-  const u=(dx*c-dz*s)/.86,v=(-dx*s-dz*c)/.86;
-  // Remove the visible fence from exactly the right-hand bay, not the left or pavement detail.
-  if(u>5.37&&u<12.5&&v>-1.37&&v<-1.09)continue;
-  result[n++]=ix[i];result[n++]=ix[i+1];result[n++]=ix[i+2];
- }
- return result.subarray(0,n);
-}
 function decode(buf){
  const dv=new DataView(buf), len=dv.getUint32(0,true), {mesh,plan:p}=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,len)));
  let addr=4+len; const mats=new Map();
@@ -108,7 +94,7 @@ function decode(buf){
     else if(kind==='glass')x='vec3 nn=normalize(placeN);vec2 r=vec2(abs(nn.x)>abs(nn.z)?placePos.z:placePos.x,placePos.y);diffuseColor.rgb*=.84+campusNoise(vec2(r.x*.25,r.y*.53))*.22;';
     else {
      const scale=kind==='brick'?'vec2(2.2,4.8)':kind==='pavers'?'vec2(1.8,1.8)':'vec2(.76,1.12)';
-     x='vec3 nn=abs(normalize(placeN));vec2 r=nn.y>.72?placePos.xz:vec2(nn.x>nn.z?placePos.z:placePos.x,placePos.y);vec2 pl=r*'+scale+'; '+(kind==='brick'?'pl.x+=mod(floor(pl.y),2.)*.5;':'')+'vec2 uv=abs(fract(pl)-.5);float edge=.5-max(uv.x,uv.y);float joints=1.-smoothstep(.012,.038,edge);float grain=(campusNoise(r*15.)-.5)*.11;float tile=(campusHash(floor(pl))-.5)*.13;float patch=(campusNoise(r*1.9)-.5)*.13;diffuseColor.rgb*=1.+tile+grain+patch-joints*.16;';
+     x='vec3 nn=abs(normalize(placeN));vec2 r=nn.y>.72?placePos.xz:vec2(nn.x>nn.z?placePos.z:placePos.x,placePos.y);vec2 pl=r*'+scale+'; '+(kind==='brick'?'pl.x+=mod(floor(pl.y),2.)*.5;':'')+'vec2 tileUV=abs(fract(pl)-.5);float edge=.5-max(tileUV.x,tileUV.y);float joints=1.-smoothstep(.012,.038,edge);float grain=(campusNoise(r*15.)-.5)*.11;float tileTint=(campusHash(floor(pl))-.5)*.13;float stoneMottle=(campusNoise(r*1.9)-.5)*.13;diffuseColor.rgb*=1.+tileTint+grain+stoneMottle-joints*.16;';
     }
     sh.fragmentShader=lib+sh.fragmentShader.replace(diffuse,diffuse+'\n'+x);
    };
@@ -123,7 +109,7 @@ function decode(buf){
   const ix=short?new Uint16Array(buf.slice(addr,addr+ni*2)):new Uint32Array(buf.slice(addr,addr+ni*4));addr+=ix.byteLength;
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.BufferAttribute(f32,3));
-  g.setAttribute('normal',new T.BufferAttribute(n8,3,true));g.setIndex(new T.BufferAttribute(openGateMesh(f32,ix,label),1));g.computeBoundingSphere();
+  g.setAttribute('normal',new T.BufferAttribute(n8,3,true));g.setIndex(new T.BufferAttribute(ix,1));g.computeBoundingSphere();
   const m=new T.Mesh(g,material(mat,label));m.name=label;scene.add(m);
  }
  if(addr!==buf.byteLength)throw Error('模型校验失败');
@@ -155,6 +141,20 @@ function drawMap(init=false){
  ctx.clearRect(0,0,map.width,map.height);ctx.drawImage(mapBg,0,0);drawRouteOn(ctx,(a,b)=>mp(a,b),2.6);
  let [a,b]=mp(x,z);ctx.save();ctx.translate(a,b);ctx.rotate(yaw);ctx.fillStyle='#79ddff';ctx.strokeStyle='#112b2b';ctx.lineWidth=2.2;
  ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(5,5);ctx.lineTo(0,3);ctx.lineTo(-5,5);ctx.closePath();ctx.stroke();ctx.fill();ctx.restore(); if(!$('#atlas').hidden)paintAtlas();
+}
+function addGateWalks(){
+ const c=Math.cos(2.38),s=Math.sin(2.38),xyz=[];
+ function vertex(u,v){xyz.push(271+.86*(u*c-v*s),.715,-391-.86*(u*s+v*c));}
+ for(const mid of [-21.85,21.85]){
+  const a=mid-1.25,b=mid+1.25;
+  for(let v=-27;v<16;v+=.75){
+   // Model approximation of the separate gray paving, not copied signage or temporary barriers.
+   vertex(a,v);vertex(a,v+.717);vertex(b,v+.717);
+   vertex(a,v);vertex(b,v+.717);vertex(b,v);
+  }
+ }
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(xyz,3));g.computeVertexNormals();
+ const mesh=new T.Mesh(g,new T.MeshStandardMaterial({color:0x9d9d8b,roughness:.91,side:T.DoubleSide}));mesh.name='一号门两侧人行铺装';scene.add(mesh);
 }
 function initLake(){
  const cream=new T.MeshStandardMaterial({color:0xfffbec,roughness:.76}), wing=new T.MeshStandardMaterial({color:0xe9e5d7,roughness:.86});
@@ -278,7 +278,7 @@ const POI=[
  ['校园西侧的学生宿舍区；只漫游公共室外空间。',''],
  ['信息学院和爱恩学院之间，二层连廊下方是敞开的地面通道。可从两端穿行。','']
 ];
-POI[0][0]='面朝校园，沿一号门右侧开放通道直走即可进校。';
+POI[0][0]='一号门的车道有栏杆。面朝校园，从两侧门房外的人行步道进出；漫游起点在右侧步道。';
 let grid=null;
 const modes=[
  {id:'day',label:'晴日',sky:0xb8d0dc,sun:0xffe8c6,amb:0xe9f2ff,ground:0x758774,power:2.3,hemi:1.36,fill:.22,near:[200,122],far:[500,312],ex:1.08,pos:[-240,330,210]},
@@ -461,7 +461,7 @@ try{
  if(!response.ok||!response.body)throw Error('MODEL');
  $('#loadText').textContent='正在构建全校三维场景…';
  const bytes=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
- decode(bytes);initLake();fieldStamps();go(0);resize();new ResizeObserver(resize).observe(view);
+ decode(bytes);addGateWalks();initLake();fieldStamps();go(0);resize();new ResizeObserver(resize).observe(view);
  $('#status').hidden=true;view.dataset.ready='true';
 }catch(err){
  console.error('Campus viewer:',err);$('#loadText').textContent='暂时无法加载三维漫游';$('#loadHelp').textContent='请使用新版 Chrome、Edge 或 Safari 打开网页，并确认开启了硬件加速。';
