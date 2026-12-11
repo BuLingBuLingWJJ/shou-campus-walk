@@ -8,6 +8,8 @@ const starts=[
  point(-232,-115,-230,-133,'听涛桥'),point(-311,-241,-270,-281,'学生宿舍')
 ];
 let plan, blocks=[], water=[], roads=[], scene, camera, renderer, x=0,y=2,z=0,yaw=0,pitch=0,dirDirty=true,last=0, raf=0, current=0, drag=null, mapReady=false;
+let guideRoute=null, activePoi=0, lastFocus=null, photoURL=null, toastTimer=0, liveLights=null, envId='day';
+const atlasCV=$('#bigMap'), atlasCtx=atlasCV.getContext('2d'), atlasBG=document.createElement('canvas');atlasBG.width=atlasCV.width;atlasBG.height=atlasCV.height;
 const keys=new Set(), held=new Map(), mapBg=document.createElement('canvas');mapBg.width=map.width;mapBg.height=map.height;
 const clamps=(v,a,b)=>Math.max(a,Math.min(b,v));
 const bridges=[[-230,-133,1.47,30,9.8,2.75],[-86.3,-18.8,1.52,24.4,5.5,3.95],[-86,-157,Math.PI/2,22,7,0],[187,-254,.46,22,7,0],[249,-64,.62,22,7,0],[127,-256,.71,22,7,0],[29,-187,.67,17,7,0]];
@@ -28,7 +30,7 @@ function valid(x,z){
 }
 function go(i){
  if(!plan)return;
- const p=starts[i];x=p.x;z=p.z; current=i;
+ clearRoute(false); const p=starts[i];x=p.x;z=p.z; current=i;
  if(!valid(x,z)){
   outer:for(let r=2;r<40;r+=2)for(let a=0;a<Math.PI*2;a+=.35){const px=x+r*Math.cos(a),pz=z+r*Math.sin(a);if(valid(px,pz)){x=px;z=pz; break outer;}}
  }
@@ -51,9 +53,26 @@ function decode(buf){
  let addr=4+len; const mats=new Map();
  function material(m,label){
   if(mats.has(label))return mats.get(label);
-  const water=/水面|外河/.test(label);
-  const mat=new T.MeshStandardMaterial({color:new T.Color(m[0],m[1],m[2]),roughness:Math.max(water?.21:.39,m[3]),metalness:Math.min(water?.25:.24,m[4]),side:T.DoubleSide});
-  if(water){mat.onBeforeCompile=s=>{s.vertexShader='varying vec3 originalPosition;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n originalPosition = position;');s.fragmentShader='varying vec3 originalPosition;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n float rip = sin(originalPosition.x * 3.2 + sin(originalPosition.z * 2.1)) * sin(originalPosition.z * 3.5 + originalPosition.x * 0.77);\n diffuseColor.rgb *= 0.99 + .07*rip;');};}
+  const water=/水面|外河/.test(label), glaze=/玻璃|反射窗|钢窗/.test(label), grass=/草[坪地壤绿]|叶簇|树种|花[坛色]/.test(label), asphalt=/沥青|市政道路|跑道/.test(label), stone=/石[材板边柱]|[砌小灰]砖|混凝土|浅石面|步道|硬质场地/.test(label), brick=/砌砖|小砖|灰砖|青灰砖/.test(label);
+  const mat=new T.MeshStandardMaterial({color:new T.Color(m[0],m[1],m[2]),roughness:water?.22:glaze?.28:asphalt?.87:Math.max(.47,m[3]),metalness:glaze?.25:Math.min(water?.25:.14,m[4]),side:T.DoubleSide});
+  if(water||grass||asphalt||stone||glaze){
+   const kind=water?'water':grass?'grass':asphalt?'asphalt':glaze?'glass':brick?'brick':/步道|广场|硬质/.test(label)?'pavers':'stone';
+   mat.customProgramCacheKey=()=>kind;
+   mat.onBeforeCompile=sh=>{
+    sh.vertexShader='varying vec3 placePos; varying vec3 placeN;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n placePos=position; placeN=normal;');
+    const lib="varying vec3 placePos; varying vec3 placeN;\n float campusHash(vec2 q){return fract(sin(dot(q,vec2(127.1,311.7)))*43758.5453123);}\n float campusNoise(vec2 p){vec2 k=floor(p);vec2 f=fract(p);f=f*f*(3.-2.*f);return mix(mix(campusHash(k),campusHash(k+vec2(1,0)),f.x),mix(campusHash(k+vec2(0,1)),campusHash(k+vec2(1,1)),f.x),f.y);}\n";
+    let x='';const diffuse='#include <color_fragment>';
+    if(kind==='water')x='vec2 r=placePos.xz; float w=sin(r.x*2.9+sin(r.y*1.27))*sin(r.y*3.05+r.x*.61); float wb=campusNoise(r*.14); diffuseColor.rgb*= .88+wb*.25+w*.055;';
+    else if(kind==='grass')x='vec2 r=placePos.xz; float a=campusNoise(r*.63)-.5; float b=campusNoise(r*13.)-.5; diffuseColor.rgb*=1.0+a*.28+b*.11;';
+    else if(kind==='asphalt')x='vec2 r=placePos.xz; float a=campusNoise(r*.68)-.5;float b=campusNoise(r*19.)-.5;diffuseColor.rgb*=.96+a*.16+b*.15;';
+    else if(kind==='glass')x='vec3 nn=normalize(placeN);vec2 r=vec2(abs(nn.x)>abs(nn.z)?placePos.z:placePos.x,placePos.y);diffuseColor.rgb*=.84+campusNoise(vec2(r.x*.25,r.y*.53))*.22;';
+    else {
+     const scale=kind==='brick'?'vec2(2.2,4.8)':kind==='pavers'?'vec2(1.8,1.8)':'vec2(.76,1.12)';
+     x='vec3 nn=abs(normalize(placeN));vec2 r=nn.y>.72?placePos.xz:vec2(nn.x>nn.z?placePos.z:placePos.x,placePos.y);vec2 pl=r*'+scale+'; '+(kind==='brick'?'pl.x+=mod(floor(pl.y),2.)*.5;':'')+'vec2 uv=abs(fract(pl)-.5);float edge=.5-max(uv.x,uv.y);float joints=1.-smoothstep(.012,.038,edge);float grain=(campusNoise(r*15.)-.5)*.11;float tile=(campusHash(floor(pl))-.5)*.13;float patch=(campusNoise(r*1.9)-.5)*.13;diffuseColor.rgb*=1.+tile+grain+patch-joints*.16;';
+    }
+    sh.fragmentShader=lib+sh.fragmentShader.replace(diffuse,diffuse+'\n'+x);
+   };
+  }
   mats.set(label,mat);return mat;
  }
  for(const [nv,ni,short,base,span,mat,label] of mesh){
@@ -65,21 +84,21 @@ function decode(buf){
   const g=new T.BufferGeometry();
   g.setAttribute('position',new T.BufferAttribute(f32,3));
   g.setAttribute('normal',new T.BufferAttribute(n8,3,true));g.setIndex(new T.BufferAttribute(ix,1));g.computeBoundingSphere();
-  const m=new T.Mesh(g,material(mat,label));scene.add(m);
+  const m=new T.Mesh(g,material(mat,label));m.name=label;scene.add(m);
  }
  if(addr!==buf.byteLength)throw Error('模型校验失败');
  plan=p;plan.r=bounds(p.bounds);
  const pack=q=>({q,b:bounds(q)});
  blocks=p.build.map(pack);water=p.water.map(pack);
  roads=p.roads.map(([w,q])=>({...pack(q),w:w*.5+.35}));
- plan.trackShapes=p.track.map(pack);drawMap(true);
+ plan.trackShapes=p.track.map(pack);drawMap(true);prepareAtlas();
 }
 const mp=(x,z)=>{
  const [l,u,r,b]=plan.r,s=Math.min((map.width-30)/(r-l),(map.height-24)/(b-u));
  return [map.width/2+(x-(l+r)/2)*s,map.height/2+(z-(u+b)/2)*s,s];
 };
 function drawMap(init=false){
- if(!plan||$('#mapArea').hidden)return;
+ if(!plan)return;if($('#mapArea').hidden){if(!$('#atlas').hidden)paintAtlas();return;}
  if(init||!mapReady){
   const c=mapBg.getContext('2d');
   c.fillStyle='#193635';c.fillRect(0,0,map.width,map.height);
@@ -93,9 +112,9 @@ function drawMap(init=false){
   for(const p of starts){const [a,b]=mp(p.x,p.z); c.fillStyle='#eac88a';c.beginPath();c.arc(a,b,2,0,Math.PI*2);c.fill();}
   mapReady=true;
  }
- ctx.clearRect(0,0,map.width,map.height);ctx.drawImage(mapBg,0,0);
+ ctx.clearRect(0,0,map.width,map.height);ctx.drawImage(mapBg,0,0);drawRouteOn(ctx,(a,b)=>mp(a,b),2.6);
  let [a,b]=mp(x,z);ctx.save();ctx.translate(a,b);ctx.rotate(yaw);ctx.fillStyle='#79ddff';ctx.strokeStyle='#112b2b';ctx.lineWidth=2.2;
- ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(5,5);ctx.lineTo(0,3);ctx.lineTo(-5,5);ctx.closePath();ctx.stroke();ctx.fill();ctx.restore();
+ ctx.beginPath();ctx.moveTo(0,-8);ctx.lineTo(5,5);ctx.lineTo(0,3);ctx.lineTo(-5,5);ctx.closePath();ctx.stroke();ctx.fill();ctx.restore(); if(!$('#atlas').hidden)paintAtlas();
 }
 function mark(){dirDirty=true;if(!raf&&plan)raf=requestAnimationFrame(draw);}
 function move(){
@@ -113,7 +132,7 @@ function draw(t){
   dirDirty=true;
  }
  const target=(bridgeAt(x,z)??groundAt(x,z))+1.66,d=target-y;if(Math.abs(d)>.006){y+=d*Math.min(1,dt*11);dirDirty=true;}
- if(dirDirty){camera.position.set(x,y,z);camera.rotation.order='YXZ';camera.rotation.set(pitch,-yaw,0);renderer.render(scene,camera);drawMap();dirDirty=false;}
+ if(dirDirty){updateRouteHud();camera.position.set(x,y,z);camera.rotation.order='YXZ';camera.rotation.set(pitch,-yaw,0);renderer.render(scene,camera);drawMap();dirDirty=false;}
  if(f||s||Math.abs(d)>.006)raf=requestAnimationFrame(draw);
 }
 function turn(dx,dy){yaw+=dx*.0044;pitch=clamps(pitch-dy*.0041,-1.38,1.38);mark();}
@@ -124,7 +143,7 @@ document.addEventListener('mousemove',e=>{if(document.pointerLockElement===view)
 $('#lock').onclick=()=>{try{if(document.pointerLockElement===view)document.exitPointerLock();else view.requestPointerLock()?.catch(()=>{});}catch{}};
 document.addEventListener('pointerlockchange',()=>{$('#lock').setAttribute('aria-pressed',String(document.pointerLockElement===view));});
 const keyMap={w:'w',a:'a',s:'s',d:'d',shift:'shift',arrowup:'w',arrowleft:'a',arrowdown:'s',arrowright:'d'};
-addEventListener('keydown',e=>{const k=keyMap[e.key.toLowerCase()];if(!k||e.metaKey||e.ctrlKey||e.altKey)return;e.preventDefault();keys.add(k);mark();});
+addEventListener('keydown',e=>{const k=keyMap[e.key.toLowerCase()];if(!k||e.metaKey||e.ctrlKey||e.altKey||!$('#atlas').hidden||!$('#photoModal').hidden)return;e.preventDefault();keys.add(k);mark();});
 addEventListener('keyup',e=>{const k=keyMap[e.key.toLowerCase()];if(k)keys.delete(k);});
 addEventListener('blur',()=>{keys.clear();held.clear();drag=null;});
 document.querySelectorAll('[data-key]').forEach(b=>{
@@ -137,6 +156,155 @@ $('#gotoToggle').onclick=()=>toggle('#gotoToggle','#places');
 $('#about').onclick=()=>toggle('#about','#notice');
 $('#home').onclick=()=>go(0);
 starts.forEach((p,i)=>{const b=document.createElement('button');b.textContent=p.label;b.onclick=()=>go(i);$('#places').append(b);});
+const POI=[
+ ['从新华东路之外的镜头不同，这里从海大一号门正面进校园。','https://dag.shou.edu.cn/2024/0626/c18254a332180/page.htm'],
+ ['校训墙刻有“勤朴忠实”，后方是校友之家。','https://www.shou.edu.cn/2024/0919/c147a333558/page.htm'],
+ ['图文信息中心是校园的地标。建议先看图书馆，再沿湖边向鹅岛走。','https://www.shou.edu.cn/2008/1005/c147a30791/page.psp'],
+ ['公镠岛，校友常说的鹅岛。导航终点在湖岸可观赏处，不越水。','https://www.shou.edu.cn/2011/1029/c147a24614/page.htm'],
+ ['从侧面看听涛桥的桥拱，或沿桥头继续走。','https://dag.shou.edu.cn/2024/0709/c18254a332422/page.htm'],
+ ['校园西侧的学生宿舍区；只漫游公共室外空间。','']
+];
+POI[0][0]='从海大一号门正面进校，也是本次漫游的起点。';
+let grid=null;
+const modes=[
+ {id:'day',label:'晴日',sky:0xb8d0dc,sun:0xffe8c6,amb:0xe9f2ff,ground:0x758774,power:2.3,hemi:1.36,fill:.22,near:[200,122],far:[500,312],ex:1.08,pos:[-240,330,210]},
+ {id:'cloud',label:'阴天',sky:0xb7c4ca,sun:0xe0ebf0,amb:0xd5e5f1,ground:0x718276,power:.95,hemi:2.0,fill:.40,near:[123,95],far:[405,265],ex:1.06,pos:[-245,315,225]},
+ {id:'dusk',label:'傍晚',sky:0xbbaabb,sun:0xffb377,amb:0xb9cdf1,ground:0x77747d,power:2.57,hemi:.91,fill:.37,near:[168,106],far:[470,280],ex:1.08,pos:[-305,99,-130]},
+ {id:'night',label:'蓝调夜色',sky:0x3a526e,sun:0xacbff8,amb:0xa3bdf0,ground:0x384f58,power:.19,hemi:.65,fill:.21,near:[103,76],far:[340,213],ex:1.02,pos:[165,210,-149]}
+];
+function lighting(id){
+ let m=modes.find(s=>s.id===id);if(!m||!liveLights)return;
+ envId=id; const {hemi,sun,fill}=liveLights;
+ scene.background.setHex(m.sky);scene.fog.color.setHex(m.sky);scene.fog.near=m.near[coarse?1:0];scene.fog.far=m.far[coarse?1:0];
+ hemi.color.setHex(m.amb);hemi.groundColor.setHex(m.ground);hemi.intensity=m.hemi;sun.color.setHex(m.sun);sun.intensity=m.power;sun.position.set(...m.pos);fill.intensity=m.fill;renderer.toneMappingExposure=m.ex;
+ document.querySelectorAll('#environment button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.env===id)));mark();
+}
+function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>{el.hidden=true;},2550);}
+function show(id){
+ if(!plan)return false;
+ if(document.pointerLockElement===view)document.exitPointerLock();
+ lastFocus=document.activeElement;keys.clear();held.clear();$('#'+id).hidden=false;
+ if(id==='atlas'){$('#openAtlas').setAttribute('aria-expanded','true');paintAtlas();}
+ $('#'+id+' [data-dismiss]').focus();return true;
+}
+function close(id){
+ const q=$('#'+id);if(q.hidden)return false;
+ q.hidden=true;if(id==='atlas')$('#openAtlas').setAttribute('aria-expanded','false');lastFocus?.focus?.();return true;
+}
+function atlasPos(x,z){
+ const [a,b,c,d]=plan.r,scale=Math.min((atlasCV.width-110)/(c-a),(atlasCV.height-90)/(d-b));
+ return [atlasCV.width*.5+(x-(a+c)*.5)*scale,atlasCV.height*.5+(z-(b+d)*.5)*scale,scale];
+}
+function drawRouteOn(c,fit,width){
+ if(!guideRoute?.points?.length)return;
+ c.beginPath(); const now=fit(x,z);c.moveTo(now[0],now[1]);
+ for(let i=guideRoute.step;i<guideRoute.points.length;i++){const [a,b]=fit(...guideRoute.points[i]);c.lineTo(a,b);}
+ c.lineJoin='round';c.lineCap='round';c.strokeStyle='#033c36';c.lineWidth=width+2.5;c.stroke();c.strokeStyle='#59d3a8';c.lineWidth=width;c.stroke();
+}
+function prepareAtlas(){
+ const c=atlasBG.getContext('2d');c.fillStyle='#f0f3e5';c.fillRect(0,0,atlasBG.width,atlasBG.height);
+ const poly=(q,col,stroke,w=1)=>{c.beginPath();q.forEach(([x,z],i)=>{const [a,b]=atlasPos(x,z);c[i?'lineTo':'moveTo'](a,b);});if(col){c.closePath();c.fillStyle=col;c.fill();}if(stroke){c.strokeStyle=stroke;c.lineWidth=w;c.stroke();}};
+ poly(plan.bounds,'#d4e0c5','#aac39f',2);
+ for(const r of plan.water)poly(r,'#9cbec2');
+ for(const r of plan.track)poly(r,'#bd8e77');
+ for(const [w,p] of plan.roads)poly(p,null,'#fcf9eb',Math.max(1.3,w*.55));
+ for(const r of plan.build)poly(r,'#a7afa2','#8e9c91',.55);
+ c.fillStyle='#476356';c.font='600 15px sans-serif';c.fillText('▲ 北',atlasCV.width-64,33);
+ paintAtlas();
+}
+function paintAtlas(){
+ if(!plan||$('#atlas').hidden)return;const c=atlasCtx;c.drawImage(atlasBG,0,0);drawRouteOn(c,atlasPos,4.8);
+ const [a,b]=atlasPos(x,z);c.save();c.translate(a,b);c.rotate(yaw);c.fillStyle='#087da5';c.strokeStyle='#fff';c.lineWidth=2.4;c.beginPath();c.moveTo(0,-13);c.lineTo(8,7);c.lineTo(0,3);c.lineTo(-8,7);c.closePath();c.fill();c.stroke();c.restore();
+ for(let i=0;i<starts.length;i++){let p=starts[i],xy=atlasPos(p.x,p.z),is=i===activePoi;c.strokeStyle='#fcfff1';c.fillStyle=is?'#254f3c':'#528169';c.lineWidth=is?2.8:1.5;c.beginPath();c.arc(xy[0],xy[1],is?13:9,0,Math.PI*2);c.fill();c.stroke();c.fillStyle='white';c.font='bold 11px sans-serif';c.textAlign='center';c.fillText(String(i+1),xy[0],xy[1]+4);}
+ c.textAlign='left';
+}
+function poi(i){
+ activePoi=i; const p=starts[i];$('#poiTitle').textContent=p.label;$('#poiDescription').textContent=POI[i][0];
+ const a=$('#poiSource');a.hidden=!POI[i][1];if(!a.hidden)a.href=POI[i][1];
+ document.querySelectorAll('#atlasPlaces button').forEach(b=>{const yes=Number(b.dataset.poi)===i;b.classList.toggle('selected',yes);b.setAttribute('aria-pressed',String(yes));});paintAtlas();
+}
+function initGrid(){
+ const step=4.4,[a,b,c,d]=plan.r,x0=a-32,z0=b-28,w=Math.ceil((c-x0+28)/step),h=Math.ceil((d-z0+29)/step);
+ const cell=new Int8Array(w*h),ways=new Float32Array(w*h);
+ function xy(i){return [x0+(i%w)*step,z0+Math.floor(i/w)*step];}
+ function test(i){
+  if(i<0||i>=cell.length)return false;if(cell[i])return cell[i]===1;
+  cell[i]=valid(...xy(i))?1:-1;return cell[i]===1;
+ }
+ function nearest(x,z){let a=Math.round((x-x0)/step),b=Math.round((z-z0)/step),best=-1,ds=Infinity;
+  for(let rz=-6;rz<=6;rz++)for(let rx=-6;rx<=6;rx++){let u=a+rx,v=b+rz;if(u<0||u>=w||v<0||v>=h)continue;let i=v*w+u;if(!test(i))continue;let q=xy(i),dd=(q[0]-x)**2+(q[1]-z)**2;if(dd<ds){ds=dd;best=i;}}
+  return best;
+ }
+ function cost(i){if(ways[i]===0){let p=xy(i);ways[i]=bridgeAt(...p)!==null||groundAt(...p)>.4?1:2.3;}return ways[i];}
+ return {step,w,h,test,nearest,xy,cost};
+}
+function planRoute(sx,sz,tx,tz){
+ if(!grid)grid=initGrid();const g=grid,{w,h,step}=g,start=g.nearest(sx,sz),end=g.nearest(tx,tz);
+ if(start<0||end<0)return null; if(start===end)return [[tx,tz]];
+ const cost=new Float64Array(w*h);cost.fill(Infinity);const parent=new Int32Array(w*h);parent.fill(-1);cost[start]=0;const heap=[];
+ function push(p){let i=heap.length;heap.push(p);while(i&&heap[(i-1)>>1][0]>p[0]){const j=(i-1)>>1;heap[i]=heap[j];i=j;}heap[i]=p;}
+ function pop(){const top=heap[0],p=heap.pop();if(heap.length){let i=0;while(i*2+1<heap.length){let c=i*2+1;if(c+1<heap.length&&heap[c+1][0]<heap[c][0])c++;if(heap[c][0]>=p[0])break;heap[i]=heap[c];i=c;}heap[i]=p;}return top;}
+ const ep=g.xy(end),heur=i=>{let [x,z]=g.xy(i);return Math.hypot(x-ep[0],z-ep[1]);};
+ push([heur(start),start,0]);const offsets=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]];
+ while(heap.length){
+  let [,i,old]=pop();if(old!==cost[i])continue;if(i===end)break;
+  let u=i%w,v=Math.floor(i/w);
+  for(const [a,b]of offsets){const x=u+a,z=v+b;if(x<0||z<0||x>=w||z>=h)continue;
+   const j=z*w+x;if(!g.test(j))continue;
+   if(a&&b&&(!g.test(v*w+x)||!g.test(z*w+u)))continue;
+   const [l,p]=g.xy(i),[m,q]=g.xy(j);if(!valid((l+m)/2,(p+q)/2))continue;
+   const c=old+step*(a&&b?Math.SQRT2:1)*(g.cost(i)*.35+g.cost(j)*.65);
+   if(c<cost[j]){cost[j]=c;parent[j]=i;push([c+heur(j),j,c]);}
+  }
+ }
+ if(parent[end]<0)return null;
+ let p=[];for(let j=end;j>=0;j=parent[j])p.push(g.xy(j));p=p.reverse();
+ const compact=[p[0]];for(let i=1;i<p.length-1;i++){const u=p[i-1],v=p[i],w=p[i+1];if(Math.abs((v[0]-u[0])*(w[1]-v[1])-(v[1]-u[1])*(w[0]-v[0]))>.01)compact.push(v);}
+ compact.push(p[p.length-1]);return compact;
+}
+function distanceSegment(x,z,a,b){
+ const dx=b[0]-a[0],dz=b[1]-a[1],u=clamps(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1),0,1);return Math.hypot(x-a[0]-u*dx,z-a[1]-u*dz);
+}
+function clearRoute(t=true){
+ if(!guideRoute)return;guideRoute=null;$('#routeHud').hidden=true;if(t)toast('已结束步行导航');mark();
+}
+function navTo(i){
+ const p=starts[i];const path=planRoute(x,z,p.x,p.z);
+ if(!path){toast('没找到连通的步行路线，可以直接前往。');return;}
+ if(Math.hypot(p.x-x,p.z-z)<7){toast('你已在 '+p.label+' 附近');return;}
+ guideRoute={points:path,step:0,i,sx:x,sz:z,rebuildAt:0};
+ $('#routeHud').hidden=false;$('#routeName').textContent='去 '+p.label;close('atlas');mark();
+}
+function updateRouteHud(){
+ const r=guideRoute;if(!r)return;const last=r.points.at(-1);
+ if(Math.hypot(x-last[0],z-last[1])<6){const name=starts[r.i].label;clearRoute(false);toast('已到达 '+name+' 附近');return;}
+ let p=r.points;for(let j=r.step;j<Math.min(p.length-1,r.step+7);j++)if(Math.hypot(x-p[j][0],z-p[j][1])<6.4)r.step=j+1;
+ const t=performance.now(),d=distanceSegment(x,z,r.step?p[r.step-1]:[r.sx,r.sz],p[r.step]);
+ if(d>24&&t-r.rebuildAt>1800){r.rebuildAt=t;const e=starts[r.i],np=planRoute(x,z,e.x,e.z);if(np){r.points=p=np;r.step=0;r.sx=x;r.sz=z;}}
+ let dis=Math.hypot(x-p[r.step][0],z-p[r.step][1]);for(let j=r.step+1;j<p.length;j++)dis+=Math.hypot(p[j][0]-p[j-1][0],p[j][1]-p[j-1][1]);
+ const approx=dis*1.4526;$('#routeDistance').textContent='约 '+(approx>=1000?(approx/1000).toFixed(1)+' 公里':Math.round(approx/5)*5+' 米')+' · 看小地图';
+}
+function capture(){
+ if(!camera||!plan)return;
+ renderer.render(scene,camera);
+ const pic=document.createElement('canvas'),h=Math.round(Math.min(1370,view.width)*view.height/view.width),w=Math.min(1370,view.width),margin=Math.round(w*.038);
+ pic.width=w+margin*2;pic.height=h+margin*2+Math.round(w*.085);const c=pic.getContext('2d');c.fillStyle='#f7f5e8';c.fillRect(0,0,pic.width,pic.height);
+ c.drawImage(view,margin,margin,w,h);
+ c.fillStyle='#224938';c.font='600 '+Math.max(15,Math.round(w*.03))+'px sans-serif';c.fillText('上海海洋大学 · 临港留影',margin,h+margin+Math.round(w*.053));
+ c.fillStyle='#5d7867';c.font=Math.max(11,Math.round(w*.014))+'px sans-serif';c.textAlign='right';c.fillText((modes.find(m=>m.id===envId)?.label??'晴日')+' / 校园漫游重建',w+margin,h+margin+Math.round(w*.052));
+ pic.toBlob(out=>{if(!out){toast('未能留影');return;}if(photoURL)URL.revokeObjectURL(photoURL);photoURL=URL.createObjectURL(out);$('#photoPreview').src=photoURL;$('#savePhoto').href=photoURL;show('photoModal');},'image/jpeg',.91);
+}
+$('#openAtlas').onclick=()=>{if(show('atlas'))poi(activePoi);};map.addEventListener('click',()=>$('#openAtlas').click());
+$('#envToggle').onclick=()=>toggle('#envToggle','#environment');
+for(const m of modes){const b=document.createElement('button');b.textContent=m.label;b.dataset.env=m.id;b.setAttribute('aria-pressed',String(m.id==='day'));b.onclick=()=>{lighting(m.id);toggle('#envToggle','#environment');};$('#environment').append(b);}
+for(let i=0;i<starts.length;i++){const b=document.createElement('button');b.dataset.poi=i;b.textContent=(i+1)+' '+starts[i].label;b.onclick=()=>poi(i);$('#atlasPlaces').append(b);}
+atlasCV.onclick=e=>{
+ if(!plan)return;const area=atlasCV.getBoundingClientRect(),a=(e.clientX-area.left)*atlasCV.width/area.width,b=(e.clientY-area.top)*atlasCV.height/area.height;let j=-1,best=27;
+ starts.forEach((p,i)=>{const [x,z]=atlasPos(p.x,p.z);const d=Math.hypot(a-x,b-z);if(d<best){best=d;j=i;}});if(j>=0)poi(j);
+};
+$('#navPoi').onclick=()=>navTo(activePoi);$('#jumpPoi').onclick=()=>{go(activePoi);close('atlas');};$('#routeCancel').onclick=()=>clearRoute();$('#photo').onclick=capture;
+document.querySelectorAll('[data-dismiss]').forEach(b=>b.onclick=()=>close(b.dataset.dismiss));
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(close('photoModal')||close('atlas'))e.preventDefault();}});
 function resize(){
  if(!renderer)return;
  const w=view.clientWidth||1,h=view.clientHeight||1;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<h?65:57;camera.updateProjectionMatrix();mark();
@@ -146,9 +314,9 @@ try{
  renderer.setPixelRatio(Math.min(coarse?1.1:1.6,devicePixelRatio||1));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
  scene=new T.Scene();const sky=new T.Color('#b1ccd1');scene.background=sky;scene.fog=new T.Fog(sky,coarse?120:197,coarse?285:450);
  camera=new T.PerspectiveCamera(57,1,.13,coarse?325:530);
- scene.add(new T.HemisphereLight(0xe7f3ff,0x6d7770,1.72));
+ const hemi=new T.HemisphereLight(0xe7f3ff,0x6d7770,1.72);scene.add(hemi);
  const sun=new T.DirectionalLight(0xffe8c5,2.45);sun.position.set(-240,330,210);scene.add(sun);
- const fill=new T.DirectionalLight(0xc1e0e9,.32);fill.position.set(120,75,-220);scene.add(fill);
+ const fill=new T.DirectionalLight(0xc1e0e9,.32);fill.position.set(120,75,-220);scene.add(fill);liveLights={hemi,sun,fill}; lighting('day');
  if(!('DecompressionStream' in self))throw Error('BROWSER');
  const response=await fetch('./campus.mesh.gz');
  if(!response.ok||!response.body)throw Error('MODEL');
